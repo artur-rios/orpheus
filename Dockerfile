@@ -97,7 +97,7 @@ grep -q 'mermaid@11' docs/architecture/index.html ||
 echo "Home, downloads, changelog, contributing, $diagrams diagram pages, the theme control, and a pinned mermaid."
 CHECKS
 
-FROM joseluisq/static-web-server:2.44.1@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a
+FROM joseluisq/static-web-server:2.44.3@sha256:ccf2d666ffe5f8ef2ec96bc40f07757605998c04b78f7d8fdb98a584dd4f5717
 
 # Declared again: an argument lives in the stage that declares it.
 ARG PUBLIC_PATH=
