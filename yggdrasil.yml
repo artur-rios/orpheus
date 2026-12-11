@@ -24,6 +24,25 @@ checks:
     image: ghcr.io/cirruslabs/flutter:3.44.0@sha256:46691e311715845de03a3ba4753a475476936805b29431b1f00f1816981033f8
     run: ci/linux.sh
     archive: "build/app/outputs/flutter-apk/app-release.apk,build/permissions.txt"
+    # Skipped when nothing it analyzes, tests or builds changed: the app and its tests, the Android and Linux projects,
+    # the Dart/Flutter configuration, tools/ and ci/. The analyzer reads every .dart file and nested package wherever it
+    # is, and test/features/data_export/schema_doc_test.dart reads docs/data-export.md: a test that reads another file
+    # of the repository adds it here. The docs site, the Windows project and the GitHub workflows are not built by it.
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "android/**"
+      - "linux/**"
+      - "tools/**"
+      - "ci/**"
+      - "docs/*"
+      - "**/*.dart"
+      - "**/pubspec.*"
+      - "**/analysis_options.yaml"
+      - "l10n.yaml"
+      - "dart_test.yaml"
+      - ".metadata"
+      - ".gitattributes"
 
 release:
   # release.yml's Linux jobs (version, linux, release), on the release agent from the release's tag: the Linux
