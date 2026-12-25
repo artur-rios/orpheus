@@ -78,11 +78,10 @@ class Screen {
   /// so a wrong state is never drawn as if it were the screen.
   final List<String> expects;
 
-  /// The platform the screen is drawn as, where the suite's default (Android,
-  /// whose typography is Roboto and nothing after it) would draw a glyph
-  /// Roboto lacks as a box: Linux's typography is Roboto too, then the
-  /// fallbacks a Linux desktop has, DejaVu Sans among them. `null` for the
-  /// suite's default.
+  /// The platform the screen is drawn as, `null` for the suite's default
+  /// (Android). The "before" set drew one screen as Linux, whose typography
+  /// gave Roboto a fallback for a glyph it lacks; that screen stays Linux in
+  /// every set, so two sets differ only by what the application changed.
   final TargetPlatform? platform;
 }
 
@@ -1154,7 +1153,8 @@ final List<Screen> screens = <Screen>[
       return harness;
     },
     expects: const ['About these exports'],
-    // The table's ✓ is not in Roboto.
+    // As the "before" set drew it, where the table's ✓, which Roboto lacks,
+    // took Linux's fallback font.
     platform: TargetPlatform.linux,
   ),
   Screen(

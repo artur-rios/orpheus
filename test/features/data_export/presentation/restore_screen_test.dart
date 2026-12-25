@@ -237,6 +237,12 @@ void main() {
       .selected;
 
   Future<void> choose(WidgetTester tester, String name, String label) async {
+    // Scrolled to first where it is below the fold, as an owner scrolls to
+    // it: on a phone the parts do not all fit at once.
+    if (inPart(name, label).hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(inPart(name, label));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(inPart(name, label));
     await tester.pumpAndSettle();
   }

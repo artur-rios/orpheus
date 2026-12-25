@@ -398,6 +398,9 @@ void main() {
       );
       expect(saveOf(tester), isNotNull);
 
+      // Below the fields, which the dialog scrolls.
+      await tester.ensureVisible(find.text('Open settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open settings'));
       await tester.pump();
 
