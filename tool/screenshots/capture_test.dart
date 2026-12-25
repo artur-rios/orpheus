@@ -8,10 +8,10 @@
 // `build/screenshots/<SHOTS>/` (see `capture`). A screen laid out wider than
 // its window is drawn as it overflows and listed in `overflows.txt`; anything
 // else a capture throws is listed in `exceptions.txt` and fails its test (see
-// `screenshot_support.dart`), as does a screen that does not show the texts
-// its state is known by. It lives outside `test/` on purpose:
-// `tools/test_bundles.dart` reads `test/` only, so the suite never runs it,
-// and it asserts nothing about the look.
+// `screenshot_support.dart`), as does a screen whose window does not show the
+// texts its state is known by; a capture that fails leaves no picture. It
+// lives outside `test/` on purpose: `tools/test_bundles.dart` reads `test/`
+// only, so the suite never runs it, and it asserts nothing about the look.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,13 +88,13 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
 
     try {
       await openScreen(tester, screen, mode);
-      // Looked for before the shot; what is not there yet is looked for
-      // further down the screen once the shot is taken.
-      final missing = missingExpectations(screen);
-      await capture(tester, screen.name, brightness);
-      for (final text in await stillMissing(tester, missing)) {
-        faults.add('Expected the screen to show "$text", and it does not.');
+      // Looked for in the window as it is about to be drawn: a text built
+      // below the fold, or under a clip, is not in the picture.
+      final missing = missingFromWindow(tester, screen);
+      for (final text in missing) {
+        faults.add('Expected the window to show "$text", and it does not.');
       }
+      if (missing.isEmpty) await capture(tester, screen.name, brightness);
     } on Object catch (error) {
       faults.add(describeFault(error));
     } finally {
@@ -121,6 +121,9 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
     await tester.pumpWidget(const SizedBox.shrink());
 
     if (faults.isNotEmpty) {
+      // A picture of a capture that failed is not left to be mistaken for
+      // the screen: it may have been written before the fault was reported.
+      discardCapture(screen.name, brightness, width);
       fail('$shot: ${faults.join('\n')}');
     }
   });

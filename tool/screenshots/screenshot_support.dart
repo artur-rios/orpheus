@@ -193,6 +193,37 @@ Future<void> settleImages(WidgetTester tester) async {
   }
 }
 
+/// Whether [element] is drawn in the window as it stands: laid out, its
+/// middle inside the window and inside every clip above it (a scrolled list's
+/// viewport, a dialog's rounded shape), and under no opacity of nought. A row
+/// a list builds below the fold, ready to scroll in, is not drawn.
+bool isInWindow(WidgetTester tester, Element element) {
+  final object = element.renderObject;
+  if (object is! RenderBox || !object.attached || !object.hasSize) {
+    return false;
+  }
+  // Global coordinates are the window's physical pixels.
+  var shown = Offset.zero & tester.view.physicalSize;
+  RenderObject child = object;
+  for (var parent = child.parent; parent != null; parent = parent.parent) {
+    if (parent is RenderOpacity && parent.opacity == 0) return false;
+    if (parent is RenderAnimatedOpacity && parent.opacity.value == 0) {
+      return false;
+    }
+    if (parent.describeApproximatePaintClip(child) case final clip?) {
+      shown = shown.intersect(
+        MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+      );
+    }
+    child = parent;
+  }
+  final box = MatrixUtils.transformRect(
+    object.getTransformTo(null),
+    Offset.zero & object.size,
+  );
+  return shown.contains(box.center);
+}
+
 /// The element at the end of the tree's first-child chain: under the app's
 /// Theme whatever the widgets in between are.
 Element _leaf(WidgetTester tester) {
@@ -269,6 +300,7 @@ int _overflows = 0;
 void clearRecordedFaults() {
   _exceptions = 0;
   _overflows = 0;
+  _overflowsListed.clear();
   for (final file in <File>[_exceptionsFile, _overflowsFile]) {
     if (file.existsSync()) file.deleteSync();
   }
@@ -317,12 +349,17 @@ String describeFault(Object error, {FlutterErrorDetails? details}) {
   return buffer.toString();
 }
 
-/// Lists a layout overflow of the capture [capture] in `overflows.txt`.
+/// The overflows listed so far, as their lines in `overflows.txt`.
+final Set<String> _overflowsListed = <String>{};
+
+/// Lists a layout overflow of the capture [capture] in `overflows.txt`, once:
+/// the same message at the same place in the same capture (six tiles of a
+/// grid, say, each laid out too wide) is one line.
 void recordOverflow(String capture, FlutterErrorDetails details) {
-  _append(
-    _overflowsFile,
-    '$capture: ${describeFault(details.exception, details: details)}',
-  );
+  final line =
+      '$capture: ${describeFault(details.exception, details: details)}';
+  if (!_overflowsListed.add(line)) return;
+  _append(_overflowsFile, line);
   _overflows++;
 }
 

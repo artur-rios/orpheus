@@ -39,12 +39,15 @@ import 'package:orpheus/features/playback/domain/track_energy.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/shell/domain/shell_destination.dart';
 import 'package:orpheus/features/stats/domain/play_history.dart';
+import 'package:orpheus/features/stats/presentation/stats_story_screen.dart';
+import 'package:orpheus/features/stats/presentation/story_card_view.dart';
 import 'package:orpheus/features/updates/domain/update_installer.dart';
 
 import '../../test/support/entries.dart';
 import '../../test/support/fake_updates.dart';
 import '../../test/support/fakes.dart';
 import '../../test/support/test_container.dart';
+import 'screenshot_support.dart';
 
 /// Pumps the app into a screen's state, its stored theme [mode], and returns
 /// the harness it runs over.
@@ -69,9 +72,10 @@ class Screen {
   /// Pumps the app and brings it to this screen.
   final OpenScreen open;
 
-  /// Texts the screen shows only in its state: each is looked for once the
-  /// screen is open, and a capture without one fails, so a wrong state is
-  /// never drawn as if it were the screen.
+  /// Texts that together tell the screen's state from its neighbours': each
+  /// must be drawn in the window when the shot is taken (a text further down
+  /// a list is not), and a capture without one fails and leaves no picture,
+  /// so a wrong state is never drawn as if it were the screen.
   final List<String> expects;
 
   /// The platform the screen is drawn as, where the suite's default (Android,
@@ -718,6 +722,13 @@ Future<Harness> _statistics(
   return harness;
 }
 
+/// The statistics' story, opened from its button: on its first card.
+Future<Harness> _story(WidgetTester tester, ThemeMode mode) async {
+  final harness = await _statistics(tester, mode);
+  await _tap(tester, find.byTooltip('See it as a story'));
+  return harness;
+}
+
 /// A JSON export of the library, its playlists and plays, made forty days
 /// before [_now] with one more playlist than the owner has now: what a
 /// restore reads straight into its choices.
@@ -869,7 +880,8 @@ final List<Screen> screens = <Screen>[
   Screen(
     'queue',
     open: (tester, mode) => _at(tester, mode, ShellDestination.queue),
-    expects: [_playing.title!],
+    // The title alone is also the playback bar's.
+    expects: [_playing.title!, '3 of 9'],
   ),
   Screen(
     'queue-empty',
@@ -1013,14 +1025,30 @@ final List<Screen> screens = <Screen>[
     open: (tester, mode) => _statistics(tester, mode, plays: false),
     expects: const ['Nothing counted yet'],
   ),
-  Screen(
+  const Screen(
     'story',
+    open: _story,
+    expects: ['Your listening, so far', '504 plays'],
+  ),
+  Screen(
+    'story-later',
     open: (tester, mode) async {
-      final harness = await _statistics(tester, mode);
-      await _tap(tester, find.byTooltip('See it as a story'));
+      final harness = await _story(tester, mode);
+      final cards = tester
+          .widget<StatsStoryScreen>(find.byType(StatsStoryScreen))
+          .cards
+          .length;
+      // Forward to the third card, or the last if there are fewer, as the
+      // owner steps through it: a tap on the card's right side.
+      for (var step = 0; step < math.min(2, cards - 1); step++) {
+        final card = tester.getRect(find.byType(StoryCardView));
+        await tester.tapAt(Offset(card.right - 20, card.center.dy));
+        await _settle(tester);
+      }
       return harness;
     },
-    expects: const ['Your listening, so far'],
+    // The third card: the ranking of the artists, after their headline.
+    expects: const ['Your artists'],
   ),
   Screen(
     'autofill',
@@ -1047,7 +1075,7 @@ final List<Screen> screens = <Screen>[
       await _tap(tester, find.widgetWithText(FilledButton, 'Find'));
       return harness;
     },
-    expects: const ['Write '],
+    expects: const ['Search again', 'Write 32 changes to 8 files'],
   ),
   Screen(
     'batch-autofill',
@@ -1082,7 +1110,11 @@ final List<Screen> screens = <Screen>[
     },
     expects: const ['Looking up'],
   ),
-  const Screen('preferences', open: _preferences, expects: ['Appearance']),
+  const Screen(
+    'preferences',
+    open: _preferences,
+    expects: ['Preferences', 'Theme', 'When the queue ends'],
+  ),
   Screen(
     'restore',
     open: (tester, mode) async {
@@ -1100,7 +1132,7 @@ final List<Screen> screens = <Screen>[
       await _tap(tester, find.widgetWithText(MenuItemButton, 'Edit tags…'));
       return harness;
     },
-    expects: const ['Edit tags'],
+    expects: const ['Choose image…', 'Album artist', 'Disc number'],
   ),
   Screen(
     'edit-many-tags',
@@ -1112,7 +1144,7 @@ final List<Screen> screens = <Screen>[
       ]);
       return harness;
     },
-    expects: const ['3 songs'],
+    expects: const ['Selected songs · 3 songs', 'Different covers'],
   ),
   Screen(
     'about-exports',
@@ -1141,7 +1173,7 @@ final List<Screen> screens = <Screen>[
       await _tap(tester, find.text('New playlist').first);
       return harness;
     },
-    expects: const ['Create'],
+    expects: const ['New playlist', 'Name', 'Create'],
   ),
   Screen(
     'add-to-playlist',
@@ -1190,50 +1222,15 @@ Future<void> openScreen(
   await _settle(tester);
 }
 
-/// The texts of [screen]'s `expects` that are nowhere in the tree now. Call
-/// it before the shot.
-List<String> missingExpectations(Screen screen) => <String>[
+/// The texts of [screen]'s `expects` the window does not show as it stands:
+/// none of the texts containing one is drawn inside the window (see
+/// `isInWindow`). Call it just before the shot; it moves nothing, so what it
+/// checked is what the picture shows.
+List<String> missingFromWindow(WidgetTester tester, Screen screen) => <String>[
   for (final text in screen.expects)
-    if (find.textContaining(text, findRichText: true).evaluate().isEmpty) text,
-];
-
-/// Of [missing], the texts that are not further down the screen either: each
-/// vertical scrollable is scrolled until the text is built and in view, or to
-/// its end. Call it after the shot: it moves the screen.
-Future<List<String>> stillMissing(
-  WidgetTester tester,
-  List<String> missing,
-) async {
-  final absent = <String>[];
-  for (final text in missing) {
-    final target = find.textContaining(text, findRichText: true);
-    final scrollables = find
-        .byType(Scrollable)
+    if (!find
+        .textContaining(text, findRichText: true)
         .evaluate()
-        .where(
-          (element) =>
-              axisDirectionToAxis(
-                (element.widget as Scrollable).axisDirection,
-              ) ==
-              Axis.vertical,
-        )
-        .toList();
-    for (final scrollable in scrollables) {
-      if (target.evaluate().isNotEmpty) break;
-      try {
-        await tester.scrollUntilVisible(
-          target,
-          200,
-          scrollable: find.byElementPredicate(
-            (element) => identical(element, scrollable),
-          ),
-          maxScrolls: 40,
-        );
-      } on Object {
-        // Not in this one, or it cannot scroll: the next one is tried.
-      }
-    }
-    if (target.evaluate().isEmpty) absent.add(text);
-  }
-  return absent;
-}
+        .any((element) => isInWindow(tester, element)))
+      text,
+];
