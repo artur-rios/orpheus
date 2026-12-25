@@ -62,31 +62,29 @@ class _ScanRunning extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    return Material(
-      color: theme.colorScheme.surfaceContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BifrostSpace.s16,
-          vertical: BifrostSpace.s8,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              progress.walking
-                  ? l10n.scanWalking(progress.filesFound)
-                  : l10n.scanReading(progress.filesRead, progress.filesFound),
-              style: theme.textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: BifrostSpace.s4),
-            // Indeterminate while the walk is still finding files: a bar
-            // measured against a total that is still growing is a bar that
-            // goes backwards.
-            LinearProgressIndicator(value: progress.fraction),
-          ],
-        ),
+    // No surface of its own: the shell's footer is behind it.
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BifrostSpace.s16,
+        vertical: BifrostSpace.s8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            progress.walking
+                ? l10n.scanWalking(progress.filesFound)
+                : l10n.scanReading(progress.filesRead, progress.filesFound),
+            style: theme.textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: BifrostSpace.s4),
+          // Indeterminate while the walk is still finding files: a bar
+          // measured against a total that is still growing is a bar that goes
+          // backwards.
+          LinearProgressIndicator(value: progress.fraction),
+        ],
       ),
     );
   }

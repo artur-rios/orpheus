@@ -38,31 +38,44 @@ class PlaybackBar extends ConsumerWidget {
   /// thing it exists to leave room around.
   static const double height = artSize + BifrostSpace.s8 * 2;
 
+  /// The largest text scale the bar is drawn at.
+  ///
+  /// Where the title's line and the record's under it (22 and 20 pixels at
+  /// the normal size) fill the [height] the bar leaves them, less the 4
+  /// pixels above and below: larger text would run out of a bar that does not
+  /// grow. Material's own navigation bar stops its labels the same way.
+  static const double maxTextScale = 1.5;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final state = ref.watch(audioPlaybackControllerProvider);
 
+    // No surface of its own: the shell's footer is behind it, the phone's bar
+    // or a panel, and its ink is drawn there.
     return Semantics(
       container: true,
       label: l10n.playbackBarLabel,
-      child: Material(
-        color: theme.colorScheme.surfaceContainerHigh,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // A skipped track is named above the bar rather than replacing
-            // what is playing, because the queue has already moved on and the
-            // owner is listening to the next one.
-            if (state.lastSkipped case final skipped?)
-              _SkipNotice(file: skipped),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // A skipped track is named above the bar rather than replacing what
+          // is playing, because the queue has already moved on and the owner
+          // is listening to the next one.
+          if (state.lastSkipped case final skipped?) _SkipNotice(file: skipped),
 
-            if (state.stage == AudioStage.allFailed) const _NothingPlayable(),
+          if (state.stage == AudioStage.allFailed) const _NothingPlayable(),
 
-            const SizedBox(height: height, child: _Bar()),
-          ],
-        ),
+          // The bar keeps its height at every text size, so its text stops
+          // growing where its two lines fill it.
+          SizedBox(
+            height: height,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: maxTextScale,
+              child: const _Bar(),
+            ),
+          ),
+        ],
       ),
     );
   }

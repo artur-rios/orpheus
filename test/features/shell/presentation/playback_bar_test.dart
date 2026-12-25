@@ -4,6 +4,7 @@ import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/features/playback/domain/media_player.dart';
 import 'package:orpheus/features/playback/domain/playback_position_store.dart';
 import 'package:orpheus/features/shell/presentation/playback_bar.dart';
+import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/pump.dart';
@@ -171,6 +172,41 @@ void main() {
       // phone the full player is one tap on the sleeve away.
       expect(find.byIcon(Icons.stop), findsNothing);
       expect(find.byIcon(Icons.expand_less), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GivenASmallPhoneWithLargeText_WhenASongPlays_ThenThePlaybackBarDoesNotOverflow',
+    (tester) async {
+      // Two records, so that the music area above has nothing to overflow and
+      // whatever is reported is the bar's.
+      final harness = Harness(library: library);
+      await harness.library();
+      await harness
+          .read(audioPlaybackControllerProvider.notifier)
+          .playAlbum(library.first.file);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(360, 640),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(PlaybackBar),
+          matching: find.text('Airbag'),
+        ),
+        findsOneWidget,
+      );
+      // It keeps its height whatever the text size.
+      expect(
+        tester.getSize(find.byType(PlaybackBar)).height,
+        PlaybackBar.height,
+      );
     },
   );
 }

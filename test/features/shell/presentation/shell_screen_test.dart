@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/app.dart';
 import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/core/theme/breakpoints.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/presentation/library_folders_view.dart';
@@ -687,4 +688,59 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'GivenDarkChosenOnALightSystem_WhenTheShellIsDrawn_ThenGroundPanelsAndFooterAreDark',
+    (tester) async {
+      final harness = Harness(
+        library: library,
+        settings: InMemorySettingsStore(themeMode: ThemeMode.dark),
+      );
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.view.physicalSize = defaultWindow;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: harness.container,
+          child: const OrpheusApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final dark = AppTheme.dark.extension<BifrostColors>()!;
+      expect(groundOf(tester).backgroundColor, dark.ground);
+      for (final panel in [
+        panelOf(find.byType(NavigationRail)),
+        panelOf(find.byType(MusicLibraryView)),
+        panelOf(find.byType(PlaybackBar)),
+      ]) {
+        expect(
+          tester
+              .widget<Material>(
+                find
+                    .descendant(of: panel, matching: find.byType(Material))
+                    .first,
+              )
+              .color,
+          dark.background,
+        );
+      }
+      // The bar paints nothing of its own: its text is on the panel.
+      expect(
+        tester
+            .widget<Material>(
+              find
+                  .ancestor(
+                    of: find.text('Nothing is playing'),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .color,
+        dark.background,
+      );
+    },
+  );
 }
