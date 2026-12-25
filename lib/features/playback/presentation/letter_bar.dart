@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/index_letter.dart';
 
 /// A strip of letters beside a long list, and the jump each one makes.
@@ -31,7 +31,7 @@ class LetterBar extends StatefulWidget {
   static const Key bubbleKey = ValueKey('letter-bar-bubble');
 
   /// How wide the strip is.
-  static const double width = AppSpacing.lg;
+  static const double width = BifrostSpace.s24;
 
   @override
   State<LetterBar> createState() => _LetterBarState();
@@ -77,7 +77,7 @@ class _LetterBarState extends State<LetterBar> {
       return const SizedBox.shrink();
     }
 
-    const side = AppSpacing.xxl + AppSpacing.md;
+    const side = BifrostSizes.minTarget + BifrostSpace.s16;
     final strip = box.localToGlobal(Offset.zero) & box.size;
     final screen = MediaQuery.sizeOf(context);
     final top = (_fingerY - side / 2)
@@ -85,7 +85,7 @@ class _LetterBarState extends State<LetterBar> {
         .toDouble();
 
     return Positioned(
-      left: strip.left - side - AppSpacing.md,
+      left: strip.left - side - BifrostSpace.s16,
       top: top,
       child: IgnorePointer(
         child: Material(

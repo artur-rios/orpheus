@@ -1,7 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 
 /// *About these exports*: what the JSON export and the backup ZIP each hold,
 /// side by side, so that the owner can choose between them.
@@ -24,7 +24,7 @@ class AboutExportsDialog extends StatelessWidget {
     // A mark rather than a word, so that the table reads at a glance; spoken
     // as the word, so that it reads at all to a screen reader.
     Widget mark(bool included) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
       child: Text(
         included ? '✓' : '—',
         semanticsLabel: included
@@ -40,7 +40,7 @@ class AboutExportsDialog extends StatelessWidget {
     );
 
     Widget words(String text, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
       child: Text(text, style: style),
     );
 

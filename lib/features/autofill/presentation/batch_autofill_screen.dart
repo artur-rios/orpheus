@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/music_entry.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
 import '../application/autofill_controller.dart';
@@ -89,16 +89,16 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.autofillBatchTitle)),
       body: ListView.builder(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(BifrostSpace.s16),
         itemCount: items.length,
         itemBuilder: (context, index) => items[index](context),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(BifrostSpace.s16),
           child: switch (state.stage) {
             BatchStage.running => Row(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 Expanded(
                   // Disabled once asked: the record in flight is finished
@@ -116,7 +116,7 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
               ],
             ),
             BatchStage.paused => Row(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 Expanded(
                   child: OutlinedButton(
@@ -201,12 +201,12 @@ class _Progress extends StatelessWidget {
           l10n.autofillBatchProgress(state.done, total),
           style: theme.textTheme.titleMedium,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         LinearProgressIndicator(value: total == 0 ? 0 : state.done / total),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         _Counts(state: state),
         if (state.stage == BatchStage.paused) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.autofillBatchPaused,
             style: TextStyle(color: theme.colorScheme.error),
@@ -228,8 +228,8 @@ class _Counts extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Wrap(
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.xs,
+      spacing: BifrostSpace.s16,
+      runSpacing: BifrostSpace.s4,
       children: [
         Text(l10n.autofillBatchUpdated(state.updated)),
         Text(l10n.autofillBatchNeedYou(state.needYou)),
@@ -350,13 +350,13 @@ class _Headline extends StatelessWidget {
           l10n.autofillBatchSummary(state.updated, state.needYou),
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         _Counts(state: state),
         if (retryable || state.needYou > 0)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            padding: const EdgeInsets.only(top: BifrostSpace.s8),
             child: Wrap(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 if (retryable)
                   FilledButton.tonal(
@@ -384,7 +384,10 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xs),
+    padding: const EdgeInsets.only(
+      top: BifrostSpace.s24,
+      bottom: BifrostSpace.s4,
+    ),
     child: Text(title, style: Theme.of(context).textTheme.titleSmall),
   );
 }
@@ -419,7 +422,7 @@ class _NeedYouRow extends StatelessWidget {
             Row(
               children: [
                 const Icon(Icons.arrow_forward, size: 14),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: BifrostSpace.s4),
                 Flexible(child: Text(_describe(release))),
               ],
             ),

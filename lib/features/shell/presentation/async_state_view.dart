@@ -1,10 +1,10 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/failures/failure.dart';
 import '../../../core/failures/failure_messages.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 
 /// The shell's loading, failure, and loaded states, in one place.
 ///
@@ -103,22 +103,22 @@ class ShellFailureView extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.all(BifrostSpace.s32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.error_outline,
-                size: AppSpacing.xl,
+                size: BifrostSpace.s32,
                 color: theme.colorScheme.error,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: BifrostSpace.s16),
               Text(
                 failure?.localizedMessage(l10n) ?? l10n.failureUnexpected,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: BifrostSpace.s24),
               // Autofocused: on a failure state the retry *is* the screen's
               // primary action, and it has to be reachable without a pointer.
               FilledButton.icon(

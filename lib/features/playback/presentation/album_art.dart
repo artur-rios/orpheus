@@ -1,10 +1,10 @@
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 
 /// A record's sleeve, or the glyph that stands in for one.
 ///
@@ -105,7 +105,7 @@ class RaisedAlbumArt extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.md),
+        borderRadius: BorderRadius.circular(BifrostSpace.s16),
         boxShadow: [
           BoxShadow(
             color: theme.colorScheme.shadow.withValues(alpha: 0.28),
@@ -114,7 +114,7 @@ class RaisedAlbumArt extends StatelessWidget {
           ),
         ],
       ),
-      child: AlbumArt(coverId: coverId, side: side, radius: AppSpacing.md),
+      child: AlbumArt(coverId: coverId, side: side, radius: BifrostSpace.s16),
     );
   }
 }

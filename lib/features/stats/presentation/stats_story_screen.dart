@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -9,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/story_palette.dart';
 import '../domain/stats_story.dart';
 import '../domain/story_share.dart';
@@ -207,9 +207,9 @@ class _StatsStoryScreenState extends ConsumerState<StatsStoryScreen> {
                       ),
                       Positioned.fill(child: _taps(l10n)),
                       Positioned(
-                        top: AppSpacing.sm,
-                        left: AppSpacing.sm,
-                        right: AppSpacing.sm,
+                        top: BifrostSpace.s8,
+                        left: BifrostSpace.s8,
+                        right: BifrostSpace.s8,
                         child: _Progress(
                           count: widget.cards.length,
                           index: _index,
@@ -217,8 +217,8 @@ class _StatsStoryScreenState extends ConsumerState<StatsStoryScreen> {
                         ),
                       ),
                       Positioned(
-                        top: AppSpacing.lg,
-                        right: AppSpacing.xs,
+                        top: BifrostSpace.s24,
+                        right: BifrostSpace.s4,
                         child: IconButton(
                           tooltip: l10n.storyClose,
                           icon: Icon(Icons.close, color: colours.foreground),
@@ -233,12 +233,12 @@ class _StatsStoryScreenState extends ConsumerState<StatsStoryScreen> {
               // boundary is in the picture, and a button lying across the
               // corner of every story anybody posts is the one thing this had
               // to avoid.
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: BifrostSpace.s16),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
+                    horizontal: BifrostSpace.s16,
                   ),
                   child: _SendButton(
                     busy: _sending,
@@ -305,16 +305,16 @@ class _Progress extends StatelessWidget {
       for (var position = 0; position < count; position++) ...[
         Expanded(
           child: Container(
-            height: AppSpacing.xs / 2,
+            height: BifrostSpace.s4 / 2,
             decoration: BoxDecoration(
               color: position <= index
                   ? colours.foreground
                   : colours.muted.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              borderRadius: BorderRadius.circular(BifrostRadius.pill),
             ),
           ),
         ),
-        if (position < count - 1) const SizedBox(width: AppSpacing.xs),
+        if (position < count - 1) const SizedBox(width: BifrostSpace.s4),
       ],
     ],
   );
@@ -341,12 +341,12 @@ class _SendButton extends StatelessWidget {
     style: FilledButton.styleFrom(
       backgroundColor: colours.foreground,
       foregroundColor: colours.bottom,
-      minimumSize: const Size.fromHeight(AppSpacing.xxl),
+      minimumSize: const Size.fromHeight(BifrostSizes.minTarget),
     ),
     onPressed: busy ? null : () => unawaited(onPressed()),
     icon: busy
         ? SizedBox.square(
-            dimension: AppSpacing.md,
+            dimension: BifrostSpace.s16,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               color: colours.bottom,

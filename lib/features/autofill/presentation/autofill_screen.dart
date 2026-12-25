@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/library_access.dart';
 import '../../library/domain/music_entry.dart';
 import '../application/autofill_controller.dart';
@@ -118,14 +118,14 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
       bottomNavigationBar: switch (state.stage) {
         AutofillStage.reviewing => _WriteBar(state: state),
         AutofillStage.writing => Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(BifrostSpace.s16),
           child: OutlinedButton(
             onPressed: controller.cancel,
             child: Text(l10n.autofillCancel),
           ),
         ),
         AutofillStage.finished => Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(BifrostSpace.s16),
           child: FilledButton(
             onPressed: () => Navigator.pop(context),
             child: Text(l10n.autofillClose),
@@ -148,7 +148,7 @@ class _Waiting extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const CircularProgressIndicator(),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         Text(text),
       ],
     ),
@@ -174,7 +174,7 @@ class _Failed extends StatelessWidget {
                 ? l10n.autofillRateLimited
                 : l10n.autofillUnreachable,
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           FilledButton(onPressed: onRetry, child: Text(l10n.autofillTryAgain)),
         ],
       ),
@@ -196,7 +196,7 @@ class _Review extends ConsumerWidget {
     final release = state.release;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(BifrostSpace.s16),
       children: [
         Row(
           children: [
@@ -209,14 +209,14 @@ class _Review extends ConsumerWidget {
                 onSubmitted: (text) => unawaited(controller.search(text)),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: BifrostSpace.s8),
             TextButton(
               onPressed: () => unawaited(controller.search(query.text)),
               child: Text(l10n.autofillSearchAgain),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         if (release == null)
           Text(l10n.autofillNothingFound, style: theme.textTheme.titleMedium)
         else ...[
@@ -227,7 +227,7 @@ class _Review extends ConsumerWidget {
           if (state.refusal != null) AutofillRefusal(decision: state.refusal!),
           if (state.coverMissing)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: BifrostSpace.s8),
               child: Text(
                 l10n.autofillCoverMissing,
                 style: theme.textTheme.bodySmall,
@@ -235,7 +235,7 @@ class _Review extends ConsumerWidget {
             ),
           if (state.coverUnavailable)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: BifrostSpace.s8),
               child: Text(
                 l10n.autofillCoverUnavailable,
                 style: theme.textTheme.bodySmall,
@@ -325,7 +325,7 @@ class AutofillRefusal extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: BifrostSpace.s8),
       child: Row(
         children: [
           Expanded(
@@ -375,7 +375,7 @@ class _ProposalCard extends ConsumerWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.all(BifrostSpace.s8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -434,7 +434,7 @@ class _ProposalCard extends ConsumerWidget {
                           ),
                           const Padding(
                             padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
+                              horizontal: BifrostSpace.s4,
                             ),
                             child: Icon(Icons.arrow_forward, size: 14),
                           ),
@@ -462,7 +462,7 @@ class _CoverChange extends StatelessWidget {
     children: [
       _thumb(before),
       const Padding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        padding: EdgeInsets.symmetric(horizontal: BifrostSpace.s4),
         child: Icon(Icons.arrow_forward, size: 14),
       ),
       _thumb(after),
@@ -492,7 +492,7 @@ class _WriteBar extends ConsumerWidget {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(BifrostSpace.s16),
         child: FilledButton(
           onPressed: state.acceptedCount == 0
               ? null
@@ -537,7 +537,7 @@ class _Summary extends StatelessWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(BifrostSpace.s16),
       children: [
         Text(l10n.autofillWritten(written), style: theme.textTheme.titleMedium),
         for (final MapEntry(key: path, value: outcome) in refused.entries)

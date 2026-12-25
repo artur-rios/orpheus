@@ -1,7 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/story_palette.dart';
 import '../domain/music_stats.dart';
 import '../domain/stats_story.dart';
@@ -42,7 +42,7 @@ class StoryCardView extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(gradient: colours.gradient),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.all(BifrostSpace.s32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -81,9 +81,9 @@ class StoryCardView extends StatelessWidget {
     int tracks,
   ) => [
     _Heading(l10n.storyOpeningTitle, colours: colours),
-    const SizedBox(height: AppSpacing.lg),
+    const SizedBox(height: BifrostSpace.s24),
     _Big(l10n.storyOpeningPlays(plays), colours: colours),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: BifrostSpace.s8),
     _Quiet(l10n.storyOpeningTracks(tracks), colours: colours),
   ];
 
@@ -103,9 +103,9 @@ class StoryCardView extends StatelessWidget {
       },
       colours: colours,
     ),
-    const SizedBox(height: AppSpacing.lg),
+    const SizedBox(height: BifrostSpace.s24),
     _Big(name, colours: colours),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: BifrostSpace.s8),
     // Rounded for reading rather than for accuracy: a story card is a
     // headline, and "37.4%" is a spreadsheet.
     _Quiet(
@@ -129,10 +129,10 @@ class StoryCardView extends StatelessWidget {
       },
       colours: colours,
     ),
-    const SizedBox(height: AppSpacing.lg),
+    const SizedBox(height: BifrostSpace.s24),
     for (final (index, entry) in entries.indexed) ...[
       _Line(position: index + 1, name: entry.name, colours: colours),
-      if (index < entries.length - 1) const SizedBox(height: AppSpacing.md),
+      if (index < entries.length - 1) const SizedBox(height: BifrostSpace.s16),
     ],
   ];
 
@@ -142,9 +142,9 @@ class StoryCardView extends StatelessWidget {
     StorySummary summary,
   ) => [
     _Heading(l10n.storySummaryTitle, colours: colours),
-    const SizedBox(height: AppSpacing.lg),
+    const SizedBox(height: BifrostSpace.s24),
     _Big(l10n.storyOpeningPlays(summary.totalPlays), colours: colours),
-    const SizedBox(height: AppSpacing.lg),
+    const SizedBox(height: BifrostSpace.s24),
     for (final (label, value) in [
       (l10n.storyTopArtist, summary.topArtist),
       (l10n.storyTopAlbum, summary.topAlbum),
@@ -161,7 +161,7 @@ class StoryCardView extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
       ],
   ];
 }
@@ -235,7 +235,7 @@ class _Line extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         SizedBox(
-          width: AppSpacing.xl,
+          width: BifrostSpace.s32,
           child: Text(
             '$position',
             style: theme.textTheme.titleLarge?.copyWith(color: colours.muted),

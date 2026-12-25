@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../autofill/domain/autofill_field.dart';
 import '../../autofill/domain/tag_writer.dart';
@@ -121,7 +121,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
     );
     final body = switch (state.stage) {
       TagEditStage.loading => const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.all(BifrostSpace.s16),
         child: Center(child: CircularProgressIndicator()),
       ),
       TagEditStage.unwritable => Text(
@@ -138,19 +138,19 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
         child: Scaffold(
           appBar: AppBar(leading: const CloseButton(), title: title),
           body: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(BifrostSpace.s16),
             children: [
               subtitle,
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: BifrostSpace.s16),
               body,
             ],
           ),
           bottomNavigationBar: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              padding: const EdgeInsets.all(BifrostSpace.s8),
               child: OverflowBar(
                 alignment: MainAxisAlignment.end,
-                spacing: AppSpacing.sm,
+                spacing: BifrostSpace.s8,
                 children: actions,
               ),
             ),
@@ -182,7 +182,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
       for (final field in AutofillField.values)
         if (!tags.writable.contains(field)) autofillFieldName(l10n, field),
     ];
-    const gap = SizedBox(height: AppSpacing.sm);
+    const gap = SizedBox(height: BifrostSpace.s8);
 
     Widget field(AutofillField f) => TextField(
       key: ValueKey(f),
@@ -208,7 +208,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: field(left)),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
         Expanded(child: field(right)),
       ],
     );
@@ -279,7 +279,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                       const Icon(Icons.broken_image_outlined, size: 48),
                 ),
         ),
-        const SizedBox(width: AppSpacing.md),
+        const SizedBox(width: BifrostSpace.s16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,10 +288,10 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                 autofillFieldName(l10n, AutofillField.cover),
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: BifrostSpace.s4),
               Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
+                spacing: BifrostSpace.s8,
+                runSpacing: BifrostSpace.s4,
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.image_outlined),

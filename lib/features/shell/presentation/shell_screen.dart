@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../autofill/presentation/batch_autofill_indicator.dart';
 import '../../library/presentation/library_folders_view.dart';
@@ -120,7 +120,7 @@ class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
     return AppBar(
       title: Text(destination.label(l10n)),
-      titleSpacing: AppSpacing.md,
+      titleSpacing: BifrostSpace.s16,
       actions: [
         // The field itself where there is room for it, and a field that takes
         // the bar over when there is not: a search box squeezed into a phone's
@@ -149,7 +149,7 @@ class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.settings_outlined),
           onPressed: () => unawaited(PreferencesDialog.show(context)),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
       ],
     );
   }
@@ -257,12 +257,13 @@ class _PhoneSearchButton extends ConsumerWidget {
             isScrollControlled: true,
             builder: (context) => Padding(
               padding: EdgeInsets.only(
-                left: AppSpacing.md,
-                right: AppSpacing.md,
-                top: AppSpacing.md,
+                left: BifrostSpace.s16,
+                right: BifrostSpace.s16,
+                top: BifrostSpace.s16,
                 // Above the keyboard, which is most of a phone's screen while
                 // this is open.
-                bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+                bottom:
+                    MediaQuery.viewInsetsOf(context).bottom + BifrostSpace.s16,
               ),
               child: const _SearchField(autofocus: true),
             ),

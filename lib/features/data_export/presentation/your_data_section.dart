@@ -1,7 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import 'about_exports_dialog.dart';
 import 'backup_tile.dart';
 import 'export_data_tile.dart';
@@ -26,7 +26,7 @@ class YourDataSection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
           child: Text(
             l10n.dataExportHeading,
             style: theme.textTheme.titleSmall?.copyWith(

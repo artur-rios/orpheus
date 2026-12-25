@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../application/update_controller.dart';
 import '../domain/update_installer.dart';
 
@@ -114,7 +114,7 @@ class _UpdateDialog extends ConsumerWidget {
             children: switch (state.stage) {
               UpdateStage.needsCommand => [
                 Text(l10n.updateNeedsCommandBody),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: BifrostSpace.s16),
                 _Command(command: state.command ?? ''),
               ],
               // Every byte in is what the installer reports as 1, and what
@@ -126,7 +126,7 @@ class _UpdateDialog extends ConsumerWidget {
                       ? l10n.updateVerifying
                       : l10n.updateDownloading,
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: BifrostSpace.s16),
                 LinearProgressIndicator(
                   value: (state.progress ?? 0) >= 1 ? null : state.progress,
                 ),
@@ -146,12 +146,12 @@ class _UpdateDialog extends ConsumerWidget {
               _ => [
                 if (current != null) Text(l10n.updateCurrentVersion('$current')),
                 if (release.notes case final notes?) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: BifrostSpace.s16),
                   Text(
                     l10n.updateReleaseNotes,
                     style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: BifrostSpace.s4),
                   // The notes as the release wrote them. Not rendered as
                   // Markdown: this application has no Markdown renderer, and
                   // one added for a paragraph an owner reads twice a year
@@ -231,10 +231,10 @@ class _CommandState extends State<_Command> {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.all(BifrostSpace.s8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(BifrostRadius.field),
       ),
       child: Row(
         children: [

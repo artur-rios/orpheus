@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../autofill/application/autofill_controller.dart';
 import '../../autofill/presentation/autofill_launcher.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
@@ -174,7 +174,7 @@ class _GroupGrid extends ConsumerWidget {
   static const double _extent = 200;
 
   /// The gap between two tiles, across and down.
-  static const double spacing = AppSpacing.sm;
+  static const double spacing = BifrostSpace.s8;
 
   /// How many tiles share a row at [width] — the count
   /// [SliverGridDelegateWithMaxCrossAxisExtent] arrives at for this grid.
@@ -231,7 +231,7 @@ class _GroupGrid extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: BifrostSpace.s8,
                     ),
                     child: Text(
                       musicGroupName(group, l10n, kind: kind),
@@ -242,7 +242,7 @@ class _GroupGrid extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: BifrostSpace.s8,
                     ),
                     child: Text(
                       kind == MusicGroupKind.album
@@ -804,7 +804,7 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
             onTicked: () => _tap(entry, selecting: selecting),
             leading: widget.numbered
                 ? SizedBox(
-                    width: AppSpacing.xl,
+                    width: BifrostSpace.s32,
                     child: Text(
                       entry.metadata.track?.toString() ?? '',
                       textAlign: TextAlign.end,
@@ -1015,7 +1015,7 @@ class SongSelectionBar extends StatelessWidget {
     final compact = actions.isNotEmpty && constraints.maxWidth < roomy;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.only(bottom: BifrostSpace.s4),
       child: Row(
         children: [
           IconButton(
@@ -1023,7 +1023,7 @@ class SongSelectionBar extends StatelessWidget {
             icon: const Icon(Icons.close),
             onPressed: onStop,
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
           Expanded(
             child: Text(
               l10n.musicSelectionCount(count),
@@ -1040,7 +1040,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onSelectAll,
             ),
           ...actions,
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: BifrostSpace.s4),
           // What is done with the picked songs goes here, last in the row.
           if (compact)
             IconButton(
@@ -1053,7 +1053,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onEditTags,
               child: Text(l10n.tagEditAction),
             ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
         ],
       ),
     );

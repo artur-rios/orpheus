@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_scan.dart';
 import '../application/restore_controller.dart';
@@ -157,17 +157,17 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             title: Text(title),
           ),
           body: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(BifrostSpace.s16),
             children: [body],
           ),
           bottomNavigationBar: actions.isEmpty
               ? null
               : SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    padding: const EdgeInsets.all(BifrostSpace.s8),
                     child: OverflowBar(
                       alignment: MainAxisAlignment.end,
-                      spacing: AppSpacing.sm,
+                      spacing: BifrostSpace.s8,
                       children: actions,
                     ),
                   ),
@@ -196,14 +196,14 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final changes =
         state.stagedFolders != null &&
         !_sameFolders(state.stagedFolders!, state.deviceFolders);
-    const gap = SizedBox(height: AppSpacing.sm);
+    const gap = SizedBox(height: BifrostSpace.s8);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(l10n.restoreFoldersIntro),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         Text(l10n.restoreBackupFolders, style: theme.textTheme.titleSmall),
         gap,
         if (state.backupFolders.isEmpty)
@@ -222,7 +222,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                   ? theme.colorScheme.primary
                   : theme.colorScheme.onSurfaceVariant,
             ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         Text(l10n.restoreDeviceFolders, style: theme.textTheme.titleSmall),
         gap,
         Column(
@@ -239,7 +239,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                     size: 20,
                     color: theme.colorScheme.error,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: BifrostSpace.s8),
                   Expanded(
                     child: Text(
                       l10n.restoreFoldersAllRemoved,
@@ -282,7 +282,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             onPressed: () => unawaited(_addFolder(folders)),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         Text(
           l10n.restoreFoldersNote,
           style: theme.textTheme.bodySmall?.copyWith(
@@ -308,7 +308,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           null => l10n.restoreFailedUnexpected,
         }),
         if (state.foldersChanged) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.restoreFoldersKeptFailed,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -330,7 +330,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       children: [
         if (overview != null) _overview(l10n, overview),
         if (state.scanFailed) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.restoreScanFailed,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -339,11 +339,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           ),
         ],
         for (final part in RestorePart.values) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           _PartSection(part: part, state: state),
         ],
         if (state.foldersChanged) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.restoreFoldersKept,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -374,7 +374,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
               : l10n.restoreBackupFrom(when),
           style: theme.textTheme.titleMedium,
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: BifrostSpace.s4),
         Text(l10n.restoreHoldsPlaylists(overview.playlists)),
         Text(l10n.restoreHoldsSongs(overview.songsWithPlays)),
         Text(l10n.restoreHoldsCovers(overview.covers)),
@@ -420,12 +420,12 @@ class _FolderRow extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: color),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +491,7 @@ class _PartSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(_partName(l10n, part), style: theme.textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: BifrostSpace.s4),
         SizedBox(
           width: double.infinity,
           child: SegmentedButton<RestoreChoice>(
@@ -516,7 +516,7 @@ class _PartSection extends ConsumerWidget {
                 : null,
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: BifrostSpace.s4),
         if (refusal != null)
           Text(switch (refusal) {
             RestoreRefusal.notInFile => l10n.restoreNotInFile,
@@ -526,7 +526,7 @@ class _PartSection extends ConsumerWidget {
           Text(_describe(l10n, part, choice), style: muted),
           if (unreadableHere)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: BifrostSpace.s4),
               child: Text(
                 part == RestorePart.playlists
                     ? l10n.restoreUnreadablePlaylists
@@ -536,7 +536,7 @@ class _PartSection extends ConsumerWidget {
             )
           else if (choice == RestoreChoice.replace)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: BifrostSpace.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -545,7 +545,7 @@ class _PartSection extends ConsumerWidget {
                     size: 16,
                     color: theme.colorScheme.error,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  const SizedBox(width: BifrostSpace.s4),
                   Expanded(
                     child: Text(
                       _replaces(l10n, part, here ?? 0),
@@ -619,7 +619,7 @@ class _Progress extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           LinearProgressIndicator(value: progress?.fraction),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: BifrostSpace.s8),
           Text(label),
           if (progress != null) Text(_progressLine(l10n, progress)),
         ],
@@ -721,12 +721,12 @@ class _SummaryView extends StatelessWidget {
     say(RestorePart.preferences, summary.preferences);
 
     Widget line(String text, IconData icon, Color color) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: color),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
           Expanded(child: Text(text)),
         ],
       ),
@@ -756,7 +756,7 @@ class _SummaryView extends StatelessWidget {
                     ),
           ],
           if (refused.isNotEmpty) ...[
-            if (restored.isNotEmpty) const SizedBox(height: AppSpacing.md),
+            if (restored.isNotEmpty) const SizedBox(height: BifrostSpace.s16),
             Text(l10n.restoreDoneRefused, style: theme.textTheme.titleSmall),
             for (final text in refused)
               line(text, Icons.error_outline, theme.colorScheme.error),

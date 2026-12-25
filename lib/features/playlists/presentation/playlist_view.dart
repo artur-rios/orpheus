@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/audio_file.dart';
 import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_entry.dart';
@@ -49,7 +49,7 @@ class PlaylistView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _TitleRow(playlist: playlist),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         Expanded(
           child: AsyncStateView<MusicCatalog>(
             value: library,
@@ -81,7 +81,7 @@ class _TitleRow extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: ref.read(playlistBrowseProvider.notifier).close,
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
         Expanded(
           child: Text(
             playlist.name,
@@ -140,7 +140,7 @@ class _Loaded extends ConsumerWidget {
         Row(
           children: [
             PlaylistCover(playlist: playlist, side: 96),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: BifrostSpace.s16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,12 +156,12 @@ class _Loaded extends ConsumerWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: BifrostSpace.s8),
                   // Wrapping rather than overflowing, for a phone's width
                   // in a language with long words for these.
                   Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
+                    spacing: BifrostSpace.s8,
+                    runSpacing: BifrostSpace.s8,
                     children: [
                       FilledButton.icon(
                         // From the first song the library has.
@@ -186,7 +186,7 @@ class _Loaded extends ConsumerWidget {
           ],
         ),
         if (fallback) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.autoPlaylistFallbackNote,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -194,7 +194,7 @@ class _Loaded extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         Expanded(
           child: PlaylistTrackList(
             playlist: playlist,

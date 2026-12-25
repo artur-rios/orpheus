@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../data_export/presentation/your_data_section.dart';
 import '../../playback/domain/queue_continuation.dart';
 
@@ -62,7 +62,7 @@ class PreferencesDialog extends ConsumerWidget {
                     ? null
                     : unawaited(controller.setThemeMode(mode)),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: BifrostSpace.s16),
               DropdownButtonFormField<String>(
                 // The system choice is a `null` locale, and a dropdown cannot
                 // hold `null` as a distinct value alongside real ones — so the
@@ -90,7 +90,7 @@ class PreferencesDialog extends ConsumerWidget {
                 ),
               ),
 
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: BifrostSpace.s24),
               _Heading(text: l10n.settingsPlayback),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -132,7 +132,7 @@ class PreferencesDialog extends ConsumerWidget {
                     ? null
                     : unawaited(controller.setContinuation(mode)),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: BifrostSpace.s8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: preferences.rescansAtStartup,
@@ -158,7 +158,7 @@ class PreferencesDialog extends ConsumerWidget {
                     unawaited(controller.setShowsAutoPlaylists(value)),
               ),
 
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: BifrostSpace.s24),
               _Heading(text: l10n.settingsLyrics),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -184,7 +184,7 @@ class PreferencesDialog extends ConsumerWidget {
               // anything: an Android package is installed by the platform, and
               // this application has no business replacing one.
               if (ref.watch(hostPlatformProvider).isDesktop) ...[
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: BifrostSpace.s24),
                 _Heading(text: l10n.settingsUpdates),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -207,7 +207,7 @@ class PreferencesDialog extends ConsumerWidget {
                 ),
               ],
 
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: BifrostSpace.s8),
               Text(l10n.settingsVolume, style: theme.textTheme.bodyMedium),
               Slider(
                 value: preferences.volume,
@@ -217,7 +217,7 @@ class PreferencesDialog extends ConsumerWidget {
               // With the preferences it describes, above the entry that is
               // not one of them.
               if (preferences.unsaved) ...[
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: BifrostSpace.s8),
                 Text(
                   l10n.settingsUnsaved,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -226,7 +226,7 @@ class PreferencesDialog extends ConsumerWidget {
                 ),
               ],
 
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: BifrostSpace.s24),
               const YourDataSection(),
             ],
           ),
@@ -256,7 +256,7 @@ class _Heading extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
       child: Text(
         text,
         style: theme.textTheme.titleSmall?.copyWith(

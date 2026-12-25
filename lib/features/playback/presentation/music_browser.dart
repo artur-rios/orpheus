@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
@@ -155,7 +155,7 @@ class MusicBrowser extends ConsumerWidget {
           shuffleTooltip: tooltip,
           onAutofill: onAutofill,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         _Breadcrumb(
           state: state,
           navigator: navigator,
@@ -304,7 +304,7 @@ class _Controls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ViewSwitcher(selected: view, navigator: navigator, fillsWidth: true),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: BifrostSpace.s4),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -553,7 +553,7 @@ class _Breadcrumb extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -562,7 +562,7 @@ class _Breadcrumb extends StatelessWidget {
               if (index > 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
+                    horizontal: BifrostSpace.s4,
                   ),
                   child: Text('›', style: theme.textTheme.bodySmall),
                 ),

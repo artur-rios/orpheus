@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../lyrics/presentation/lyrics_view.dart';
 import '../domain/media_player.dart';
@@ -100,7 +100,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         actions: const [
           _LyricsButton(),
           _RepeatButton(),
-          SizedBox(width: AppSpacing.sm),
+          SizedBox(width: BifrostSpace.s8),
         ],
       ),
       body: SafeArea(
@@ -112,7 +112,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             // blow a 300-pixel picture up to fill it.
             final side = math
                 .min(
-                  viewport.maxWidth - AppSpacing.lg * 2,
+                  viewport.maxWidth - BifrostSpace.s24 * 2,
                   viewport.maxHeight * 0.42,
                 )
                 .clamp(
@@ -122,11 +122,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                 .toDouble();
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.all(BifrostSpace.s24),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: viewport.maxHeight - AppSpacing.lg * 2,
-                  minWidth: viewport.maxWidth - AppSpacing.lg * 2,
+                  minHeight: viewport.maxHeight - BifrostSpace.s24 * 2,
+                  minWidth: viewport.maxWidth - BifrostSpace.s24 * 2,
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -147,7 +147,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         coverId: entry?.metadata.coverId,
                         side: side,
                       ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: BifrostSpace.s24),
 
                     Text(
                       // Never the file name: the metadata title, the same one
@@ -161,7 +161,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (current != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: BifrostSpace.s4),
                       Text(
                         // The record's artist rather than the track's
                         // performer: it is whose record this is, which is what
@@ -173,7 +173,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: BifrostSpace.s4),
                       Text(
                         musicAlbumForFile(ref, current, l10n),
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -184,7 +184,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       ),
                     ],
 
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: BifrostSpace.s24),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: Semantics(
@@ -199,13 +199,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: BifrostSpace.s16),
 
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: _Progress(status: state.status),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: BifrostSpace.s16),
 
                     // Stop, back, play, forward — the order every machine with
                     // these four keys prints them in.
@@ -220,7 +220,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.stop()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: l10n.audioPrevious,
                           iconSize: 40,
@@ -229,7 +229,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.previous()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: state.isPlaying
                               ? l10n.audioPause
@@ -244,7 +244,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.togglePlaying()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: l10n.audioNext,
                           iconSize: 40,
@@ -267,7 +267,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     // hardware keys are the volume, and on a desktop this is
                     // the screen an owner is on when they reach for it.
                     if (Breakpoint.from(context) != Breakpoint.phone) ...[
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: BifrostSpace.s8),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 320),
                         child: const _Volume(),

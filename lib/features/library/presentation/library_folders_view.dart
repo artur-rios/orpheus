@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +9,6 @@ import '../../../core/di/providers.dart';
 import '../../../core/failures/failure.dart';
 import '../../../core/failures/failure_messages.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
 import '../data/default_music_folders.dart';
 
@@ -33,11 +33,11 @@ class LibraryFoldersView extends ConsumerWidget {
     return ListView(
       children: [
         Text(l10n.foldersDescription, style: theme.textTheme.bodyMedium),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
 
         if (folders.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s16),
             child: Text(
               l10n.foldersEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -49,12 +49,12 @@ class LibraryFoldersView extends ConsumerWidget {
           for (final folder in folders)
             _FolderRow(folder: folder, key: ValueKey(folder)),
 
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         const _Actions(),
 
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: BifrostSpace.s24),
         const Divider(),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
 
         if (scan.failure case final failure?) _ScanFailure(failure: failure),
 
@@ -68,7 +68,7 @@ class LibraryFoldersView extends ConsumerWidget {
                 ),
           style: theme.textTheme.bodyMedium,
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: BifrostSpace.s4),
         Text(
           l10n.scanTracksFound(library?.entries.length ?? 0),
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -77,7 +77,7 @@ class LibraryFoldersView extends ConsumerWidget {
         ),
 
         if (scan.report case final report?) ...[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: BifrostSpace.s8),
           Text(
             l10n.scanReport(
               report.tracks,
@@ -91,7 +91,7 @@ class LibraryFoldersView extends ConsumerWidget {
           ),
           for (final folder in report.unreachableFolders)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: BifrostSpace.s4),
               child: Text(
                 l10n.scanUnreachable(folder),
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -179,8 +179,8 @@ class _Actions extends ConsumerWidget {
     ];
 
     return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
+      spacing: BifrostSpace.s8,
+      runSpacing: BifrostSpace.s8,
       children: [
         FilledButton.icon(
           onPressed: () async {
@@ -230,9 +230,9 @@ class _ScanFailure extends ConsumerWidget {
 
     return Card(
       color: theme.colorScheme.errorContainer,
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      margin: const EdgeInsets.only(bottom: BifrostSpace.s16),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(BifrostSpace.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -246,7 +246,7 @@ class _ScanFailure extends ConsumerWidget {
             // system will no longer ask about, so it is offered exactly there
             // and nowhere else.
             if (failure case StoragePermissionDenied(permanently: true)) ...[
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: BifrostSpace.s8),
               FilledButton(
                 onPressed: () => unawaited(
                   ref
@@ -293,9 +293,9 @@ class _EveryFolderOffer extends ConsumerWidget {
 
     return Card(
       color: theme.colorScheme.surfaceContainerHigh,
-      margin: const EdgeInsets.only(top: AppSpacing.md),
+      margin: const EdgeInsets.only(top: BifrostSpace.s16),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(BifrostSpace.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -303,14 +303,14 @@ class _EveryFolderOffer extends ConsumerWidget {
               l10n.foldersEveryFolderTitle,
               style: theme.textTheme.titleSmall,
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: BifrostSpace.s4),
             Text(
               l10n.foldersEveryFolderBody,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: BifrostSpace.s8),
             FilledButton(
               onPressed: () async {
                 // Both read before the asking, because granting it takes this
@@ -373,9 +373,9 @@ class _EveryFolderAlreadyGranted extends ConsumerWidget {
 
     return Card(
       color: theme.colorScheme.surfaceContainerHigh,
-      margin: const EdgeInsets.only(top: AppSpacing.md),
+      margin: const EdgeInsets.only(top: BifrostSpace.s16),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(BifrostSpace.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -383,7 +383,7 @@ class _EveryFolderAlreadyGranted extends ConsumerWidget {
               l10n.foldersEveryFolderGrantedTitle,
               style: theme.textTheme.titleSmall,
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: BifrostSpace.s4),
             Text(
               l10n.foldersEveryFolderGrantedBody,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -423,7 +423,7 @@ class _Unreadable extends StatelessWidget {
       children: [
         for (final path in paths)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            padding: const EdgeInsets.only(bottom: BifrostSpace.s4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: SelectableText(path, style: theme.textTheme.bodySmall),

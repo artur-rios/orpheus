@@ -1,9 +1,9 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../shell/presentation/async_state_view.dart';
 import '../domain/music_stats.dart';
 import '../domain/stats_story.dart';
@@ -53,7 +53,7 @@ class MusicStatsScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh),
             onPressed: () => controller.readAgain(),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
         ],
       ),
       body: AsyncStateView<MusicStats>(
@@ -84,22 +84,22 @@ class _NothingCounted extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.all(BifrostSpace.s32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.insights_outlined,
-                size: AppSpacing.xl,
+                size: BifrostSpace.s32,
                 color: theme.colorScheme.primary,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: BifrostSpace.s16),
               Text(
                 l10n.statsEmptyTitle,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: BifrostSpace.s8),
               Text(
                 l10n.statsEmptyBody,
                 textAlign: TextAlign.center,
@@ -126,10 +126,10 @@ class _Statistics extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(BifrostSpace.s16),
       children: [
         _Summary(stats: stats),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: BifrostSpace.s24),
         // Every ranking is drawn even when it is empty. A heading with nothing
         // under it says the ranking exists and has nothing in it; dropping it
         // says the application forgot about artists.
@@ -138,7 +138,7 @@ class _Statistics extends StatelessWidget {
         _Ranking(title: l10n.statsTopAlbums, lines: stats.albums),
         _Ranking(title: l10n.statsTopGenres, lines: stats.genres),
         if (stats.untaggedTracks > 0) ...[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: BifrostSpace.s8),
           _UntaggedNote(count: stats.untaggedTracks),
         ],
       ],
@@ -164,7 +164,7 @@ class _Summary extends StatelessWidget {
             label: l10n.statsTotalPlays,
           ),
         ),
-        const SizedBox(width: AppSpacing.md),
+        const SizedBox(width: BifrostSpace.s16),
         Expanded(
           child: _Total(
             value: stats.distinctTracks,
@@ -191,13 +191,13 @@ class _Total extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.lg,
-          horizontal: AppSpacing.md,
+          vertical: BifrostSpace.s24,
+          horizontal: BifrostSpace.s16,
         ),
         child: Column(
           children: [
             Text('$value', style: theme.textTheme.headlineMedium),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: BifrostSpace.s4),
             Text(
               label,
               style: theme.textTheme.labelLarge?.copyWith(
@@ -228,14 +228,14 @@ class _Ranking extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(
-            top: AppSpacing.md,
-            bottom: AppSpacing.sm,
+            top: BifrostSpace.s16,
+            bottom: BifrostSpace.s8,
           ),
           child: Text(title, style: theme.textTheme.titleMedium),
         ),
         if (lines.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
             child: Text(
               l10n.statsRankingEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -277,7 +277,7 @@ class _UntaggedNote extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s8),
       child: Text(
         AppLocalizations.of(context).statsUntaggedNote(count),
         style: theme.textTheme.bodySmall?.copyWith(
