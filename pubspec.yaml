@@ -20,6 +20,15 @@ dependencies:
   # from one is not found by widgets from the other.
   material_ui: ^1.11.0
 
+  # The design system of the platform's apps: the theme, its fonts and the
+  # shared widgets. From its public mirror, which CI fetches without a
+  # credential (Bifrost's docs/adopting.md).
+  bifrost_ui:
+    git:
+      url: https://github.com/artur-rios/bifrost.git
+      path: packages/bifrost_ui
+      ref: ad5a8b8fc5e750235beeaced86cce14306d1bcd2 # 0.3.0 once it is tagged
+
   # Composition root and state management. The same choice the Alexandria UI
   # made, for the same reason: the player outlives the screen that started it,
   # so the queue has to live somewhere that is not a widget.
