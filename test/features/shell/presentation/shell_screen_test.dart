@@ -1,22 +1,31 @@
+import 'dart:async';
+
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/app.dart';
 import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/breakpoints.dart';
+import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/presentation/library_folders_view.dart';
+import 'package:orpheus/features/library/presentation/scan_strip.dart';
 import 'package:orpheus/features/playback/presentation/genres_view.dart';
 import 'package:orpheus/features/playback/presentation/music_library_view.dart';
+import 'package:orpheus/features/playback/presentation/music_rows.dart';
+import 'package:orpheus/features/playback/presentation/now_playing_screen.dart';
 import 'package:orpheus/features/playback/presentation/queue_view.dart';
 import 'package:orpheus/features/playback/presentation/search_results_view.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/playlists/presentation/playlists_view.dart';
 import 'package:orpheus/features/shell/domain/shell_destination.dart';
+import 'package:orpheus/features/shell/presentation/brand.dart';
 import 'package:orpheus/features/shell/presentation/playback_bar.dart';
-import 'package:orpheus/features/shell/presentation/shell_navigation.dart';
 import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 
 import '../../../support/entries.dart';
+import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -34,8 +43,8 @@ void main() {
 
       await tester.pumpHarness(harness, const ShellScreen());
 
-      expect(find.byType(ShellNavigationRail), findsOneWidget);
-      expect(find.byType(ShellNavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
     },
   );
 
@@ -52,8 +61,8 @@ void main() {
         window: phoneWindow,
       );
 
-      expect(find.byType(ShellNavigationBar), findsOneWidget);
-      expect(find.byType(ShellNavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
     },
   );
 
@@ -161,7 +170,7 @@ void main() {
 
       await tester.pumpHarness(harness, const ShellScreen());
       final inRail = find.descendant(
-        of: find.byType(ShellNavigationRail),
+        of: find.byType(NavigationRail),
         matching: find.byIcon(Icons.category_outlined),
       );
       expect(inRail, findsOneWidget);
@@ -180,7 +189,7 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byType(ShellNavigationBar),
+          of: find.byType(NavigationBar),
           matching: find.text('Genres'),
         ),
         findsOneWidget,
@@ -206,7 +215,7 @@ void main() {
         ShellDestination.folders,
       ]);
       final inRail = find.descendant(
-        of: find.byType(ShellNavigationRail),
+        of: find.byType(NavigationRail),
         matching: find.byIcon(Icons.playlist_play_outlined),
       );
 
@@ -418,4 +427,264 @@ void main() {
       expect(harness.read(searchTermProvider), isEmpty);
     },
   );
+
+  /// The window a first desktop launch opens at.
+  const defaultWindow = Breakpoint.defaultWindowSize;
+
+  /// The floating panel [child] is drawn on.
+  Finder panelOf(Finder child) =>
+      find.ancestor(of: child, matching: find.byType(BifrostPanel)).first;
+
+  /// The outermost scaffold, whose colour is the ground under the panels.
+  Scaffold groundOf(WidgetTester tester) => tester.widget<Scaffold>(
+    find
+        .ancestor(
+          of: find.byType(NavigationRail),
+          matching: find.byType(Scaffold),
+        )
+        .last,
+  );
+
+  /// A harness with [library] loaded and its first record playing.
+  Future<Harness> playing() async {
+    final harness = Harness(library: library);
+    await harness.library();
+    await harness
+        .read(audioPlaybackControllerProvider.notifier)
+        .playAlbum(library.first.file);
+
+    return harness;
+  }
+
+  testWidgets(
+    'GivenADesktopWindow_WhenTheShellIsDrawn_ThenTheRailContentAndPlaybackBarAreThreePanelsOnTheGround',
+    (tester) async {
+      final harness = Harness(library: library);
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: defaultWindow,
+      );
+
+      expect(find.byType(BifrostPanel), findsNWidgets(3));
+      final rail = tester.getRect(panelOf(find.byType(NavigationRail)));
+      final content = tester.getRect(panelOf(find.byType(MusicLibraryView)));
+      final footer = tester.getRect(panelOf(find.byType(PlaybackBar)));
+      expect(footer, isNot(rail));
+      expect(footer, isNot(content));
+      // Under the other two, and as wide as both together.
+      expect(footer.top, greaterThan(rail.bottom));
+      expect(footer.top, greaterThan(content.bottom));
+      expect(footer.left, rail.left);
+      expect(footer.right, content.right);
+      expect(
+        groundOf(tester).backgroundColor,
+        BifrostColors.of(tester.element(find.byType(ShellScreen))).ground,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenAPhone_WhenTheShellIsDrawn_ThenThePlaybackBarSitsAboveTheNavigationBar',
+    (tester) async {
+      final harness = Harness(
+        library: library,
+        settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+        scanner: ScriptedScanner([
+          const ScanAdvanced(
+            ScanProgress(filesFound: 12, filesRead: 6, walking: false),
+          ),
+        ]),
+      );
+      await harness.read(scanControllerProvider.notifier).scan();
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: phoneWindow,
+      );
+
+      final strip = tester.getRect(find.byType(ScanStrip));
+      final bar = tester.getRect(find.byType(PlaybackBar));
+      final navigation = tester.getRect(find.byType(NavigationBar));
+      expect(strip.height, greaterThan(0));
+      expect(strip.bottom, lessThanOrEqualTo(bar.top));
+      expect(bar.bottom, lessThanOrEqualTo(navigation.top));
+      expect(bar.width, phoneWindow.width);
+    },
+  );
+
+  testWidgets(
+    'GivenATabletWidth_WhenTheShellIsDrawn_ThenTheRailShowsItsLabels',
+    (tester) async {
+      final harness = Harness(library: library);
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(800, 900),
+      );
+
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(rail.extended, isFalse);
+      expect(rail.labelType, NavigationRailLabelType.all);
+      for (final label in [
+        'Music',
+        'Genres',
+        'Playlists',
+        'Queue',
+        'Folders',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      // The brand is the sidebar's, and there is no sidebar at this width.
+      expect(find.byType(OrpheusBrand), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GivenTheDefaultWindow_WhenTheShellIsDrawn_ThenTheSidebarShowsTheBrand',
+    (tester) async {
+      final harness = Harness(library: library);
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: defaultWindow,
+      );
+
+      expect(find.byType(OrpheusBrand), findsOneWidget);
+      expect(
+        tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+        isTrue,
+      );
+      for (final (label, icon) in [
+        ('Music', Icons.library_music),
+        ('Genres', Icons.category_outlined),
+        ('Playlists', Icons.playlist_play_outlined),
+        ('Queue', Icons.queue_music_outlined),
+        ('Folders', Icons.folder_outlined),
+      ]) {
+        final text = tester.getRect(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.text(label),
+          ),
+        );
+        final glyph = tester.getRect(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.byIcon(icon),
+          ),
+        );
+        // Beside the icon, on its line.
+        expect(text.left, greaterThan(glyph.right), reason: label);
+        expect(text.center.dy, closeTo(glyph.center.dy, 1), reason: label);
+      }
+    },
+  );
+
+  testWidgets(
+    'GivenASearchASelectionAndASongPlaying_WhenTheWindowCrossesABoundary_ThenAllThreeAreKept',
+    (tester) async {
+      final harness = await playing();
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: defaultWindow,
+      );
+      await tester.enterText(find.byType(TextField), 'airbag');
+      await tester.pumpAndSettle();
+      await tester.longPress(find.widgetWithText(ListTile, 'Airbag'));
+      await tester.pumpAndSettle();
+
+      void expectAllThreeKept() {
+        expect(tester.takeException(), isNull);
+        expect(harness.read(searchTermProvider), 'airbag');
+        expect(find.byType(SearchResultsView), findsOneWidget);
+        expect(harness.read(songSelectionProvider).isActive, isTrue);
+        expect(find.byType(SongSelectionBar), findsOneWidget);
+        expect(
+          harness.read(audioPlaybackControllerProvider).current?.path,
+          library.first.file.path,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(PlaybackBar),
+            matching: find.text('Airbag'),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      Future<void> resize(Size window) async {
+        tester.view.physicalSize = window;
+        await tester.pumpAndSettle();
+      }
+
+      expectAllThreeKept();
+
+      await resize(Size(500, defaultWindow.height));
+      expectAllThreeKept();
+      // The phone's search button says a term is active.
+      expect(find.byIcon(Icons.search_off), findsOneWidget);
+
+      await resize(defaultWindow);
+      expectAllThreeKept();
+      expect(find.widgetWithText(TextField, 'airbag'), findsOneWidget);
+
+      await resize(Size(800, defaultWindow.height));
+      expectAllThreeKept();
+      expect(find.widgetWithText(TextField, 'airbag'), findsOneWidget);
+    },
+  );
+
+  for (final window in [phoneWindow, defaultWindow]) {
+    testWidgets(
+      'GivenTheShell_WhenThePlayerOpensOverIt_ThenNoKeyIsUsedTwice${window.width.round()}',
+      (tester) async {
+        final harness = await playing();
+        await tester.pumpHarness(harness, const ShellScreen(), window: window);
+
+        unawaited(
+          NowPlayingScreen.show(tester.element(find.byType(PlaybackBar))),
+        );
+        // Mid-way, while the route comes in over the shell.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(NowPlayingScreen), findsOneWidget);
+      },
+    );
+  }
+
+  for (final window in [phoneWindow, defaultWindow]) {
+    testWidgets(
+      'GivenTheBottomStack_WhenASnackBarIsShown_ThenItFloatsAboveIt${window.width.round()}',
+      (tester) async {
+        final harness = Harness(library: library);
+        await tester.pumpHarness(harness, const ShellScreen(), window: window);
+
+        ScaffoldMessenger.of(tester.element(find.byType(MusicLibraryView)))
+            .showSnackBar(const SnackBar(content: Text('Added to Road trip')));
+        await tester.pumpAndSettle();
+
+        final snack = tester.getRect(find.byType(SnackBar));
+        final footer = window == phoneWindow
+            ? tester.getRect(find.byType(PlaybackBar))
+            : tester.getRect(panelOf(find.byType(PlaybackBar)));
+        expect(snack.bottom, lessThanOrEqualTo(footer.top));
+      },
+    );
+  }
 }

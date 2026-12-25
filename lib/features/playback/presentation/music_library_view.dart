@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/breakpoints.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
 import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_grouping.dart';
@@ -132,13 +131,3 @@ class MusicLibraryEmpty extends ConsumerWidget {
     );
   }
 }
-
-/// The width at which the music area stops showing its view labels in full.
-///
-/// Read by the shell to decide how much padding the area is given: the
-/// segmented control, the shuffle button and the layout switcher share one
-/// row, and below this they need every pixel of it.
-double musicAreaPadding(BuildContext context) =>
-    Breakpoint.from(context).usesBottomNavigation
-    ? BifrostSpace.s16
-    : BifrostSpace.s24;

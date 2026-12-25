@@ -41,42 +41,6 @@ void main() {
   );
 
   test(
-    'GivenEachTier_WhenItsRailIsAsked_ThenMediumAndExpandedCarryLabels',
-    () {
-      expect(
-        {
-          for (final tier in Breakpoint.values)
-            tier: tier.showsNavigationLabels,
-        },
-        {
-          Breakpoint.phone: false,
-          Breakpoint.compact: false,
-          Breakpoint.medium: true,
-          Breakpoint.expanded: true,
-        },
-      );
-    },
-  );
-
-  test(
-    'GivenEachTier_WhenItsRailIsAsked_ThenOnlyExpandedIsExtended',
-    () {
-      expect(
-        {
-          for (final tier in Breakpoint.values)
-            tier: tier.usesExtendedNavigation,
-        },
-        {
-          Breakpoint.phone: false,
-          Breakpoint.compact: false,
-          Breakpoint.medium: false,
-          Breakpoint.expanded: true,
-        },
-      );
-    },
-  );
-
-  test(
     'GivenTheWindowSizes_WhenCompared_ThenTheDefaultIsLargerThanTheMinimum',
     () {
       expect(

@@ -19,6 +19,7 @@ import '../../playlists/presentation/playlists_view.dart';
 import '../../stats/presentation/music_stats_screen.dart';
 import '../application/shell_controller.dart';
 import '../domain/shell_destination.dart';
+import 'brand.dart';
 import 'playback_bar.dart';
 import 'preferences_dialog.dart';
 import 'shell_navigation.dart';
@@ -31,17 +32,19 @@ import 'shell_navigation.dart';
 /// small — it is a frame, and a frame that grew feature logic would be the
 /// thing every later change has to edit.
 ///
-/// Where the destinations go is the one thing that changes with the window: a
-/// rail down the side where there is width for one, a bar across the bottom on
-/// a phone.
+/// The frame itself is Bifrost's: where the destinations go changes with the
+/// window — a bar across the bottom on a phone, a rail with its labels from a
+/// tablet's width, a sidebar with the brand from a desktop's — and the scan
+/// strip and the playback bar are its footer, above the phone's bar and a
+/// panel of their own under the rest from a tablet's width up.
 class ShellScreen extends ConsumerWidget {
   /// Creates the shell.
   const ShellScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final destination = ref.watch(shellControllerProvider);
-    final breakpoint = Breakpoint.from(context);
 
     // The player opens itself when a track starts, from wherever it was
     // started — the shell is where every path into playback converges, so a
@@ -62,65 +65,52 @@ class ShellScreen extends ConsumerWidget {
       unawaited(NowPlayingScreen.show(context));
     });
 
-    final bottom = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Whatever the scan is doing, above the playback bar and below
-        // everything else. It takes no height when there is nothing to say.
-        //
-        // Not its failures while the folders screen is open: that screen says
-        // the same thing at length and offers the settings button a permanent
-        // refusal needs, and the same sentence twice on one screen reads as
-        // two problems.
-        ScanStrip(showsFailure: destination != ShellDestination.folders),
-        const Divider(height: 1, thickness: 1),
-        const PlaybackBar(),
-        if (breakpoint.usesBottomNavigation)
-          ShellNavigationBar(
-            selected: destination,
-            onSelected: ref.read(shellControllerProvider.notifier).go,
+    return BifrostScaffold(
+      destinations: [
+        for (final destination in ShellDestination.values)
+          BifrostDestination(
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            label: destination.label(l10n),
           ),
       ],
-    );
-
-    return Scaffold(
-      appBar: _ShellAppBar(destination: destination),
-      body: breakpoint.usesBottomNavigation
-          ? _Content(destination: destination)
-          : Row(
-              children: [
-                ShellNavigationRail(
-                  selected: destination,
-                  onSelected: ref.read(shellControllerProvider.notifier).go,
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: _Content(destination: destination)),
-              ],
-            ),
-      bottomNavigationBar: bottom,
+      selectedIndex: ShellDestination.values.indexOf(destination),
+      onDestinationSelected: (index) => ref
+          .read(shellControllerProvider.notifier)
+          .go(ShellDestination.values[index]),
+      appBar: _appBar(context, destination),
+      brand: const OrpheusBrand(),
+      // Always there, so that the phone's navigation bar under it is never
+      // rebuilt: the playback bar says "Nothing is playing" rather than
+      // leaving.
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Whatever the scan is doing, above the playback bar and below
+          // everything else. It takes no height when there is nothing to say.
+          //
+          // Not its failures while the folders screen is open: that screen
+          // says the same thing at length and offers the settings button a
+          // permanent refusal needs, and the same sentence twice on one screen
+          // reads as two problems.
+          ScanStrip(showsFailure: destination != ShellDestination.folders),
+          const PlaybackBar(),
+        ],
+      ),
+      body: _Content(destination: destination),
     );
   }
-}
 
-/// The bar across the top: where the owner is, what they are searching for,
-/// and the preferences.
-class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  const _ShellAppBar({required this.destination});
-
-  final ShellDestination destination;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  /// The bar across the top: where the owner is, what they are searching for,
+  /// and the preferences. A plain [AppBar], which the shell lines up with the
+  /// page and gives its page title.
+  AppBar _appBar(BuildContext context, ShellDestination destination) {
     final l10n = AppLocalizations.of(context);
     final breakpoint = Breakpoint.from(context);
-    final phone = breakpoint.usesBottomNavigation;
 
     return AppBar(
       title: Text(destination.label(l10n)),
-      titleSpacing: BifrostSpace.s16,
       actions: [
         // The field itself where there is room for it, and a field that takes
         // the bar over when there is not: a search box squeezed into a phone's
@@ -129,7 +119,7 @@ class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
         //
         // A little narrower in a compact window, to leave the room a running
         // autofill's button takes: the title is already tight there.
-        if (!phone)
+        if (!breakpoint.usesBottomNavigation)
           SizedBox(
             width: breakpoint == Breakpoint.compact ? 272 : 320,
             child: const _SearchField(),
@@ -149,7 +139,6 @@ class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.settings_outlined),
           onPressed: () => unawaited(PreferencesDialog.show(context)),
         ),
-        const SizedBox(width: BifrostSpace.s8),
       ],
     );
   }
@@ -287,8 +276,9 @@ class _Content extends ConsumerWidget {
     // are what the content area shows.
     final searching = isSearchable(ref.watch(searchTermProvider));
 
+    // On the page inset, where the bar's title starts.
     return Padding(
-      padding: EdgeInsets.all(musicAreaPadding(context)),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       child: switch (destination) {
         // An empty term is not a search, and the library is already what an
         // absent search shows. The folders area is exempt: it lists folders,
