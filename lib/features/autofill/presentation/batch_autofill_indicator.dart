@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,26 +19,83 @@ import 'batch_autofill_screen.dart';
 /// sentence as its tooltip. A tap opens the batch screen.
 class BatchAutofillIndicator extends ConsumerWidget {
   /// Creates the indicator.
-  const BatchAutofillIndicator({super.key});
+  const BatchAutofillIndicator({this.showsSentence, super.key});
+
+  /// Whether it is the sentence rather than the badge, or null to choose by
+  /// the window's tier: the sentence from the medium tier up.
+  ///
+  /// The shell passes it where the bar has less room than the window's width
+  /// says, measured with [sentenceWidth].
+  final bool? showsSentence;
+
+  /// The width the sentence form of the indicator takes for [state], as the
+  /// button draws it under [context]: its label in the button's text style at
+  /// the ambient text size, the icon, the gap between them and the button's
+  /// padding. Read before anything is drawn, to choose the form that fits.
+  static double sentenceWidth(BuildContext context, BatchAutofillState state) {
+    final style = TextButtonTheme.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final label = TextPainter(
+      text: TextSpan(
+        text: _sentence(AppLocalizations.of(context), state),
+        style:
+            style?.textStyle?.resolve(const {}) ??
+            Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = label.width;
+    label.dispose();
+    final padding =
+        style?.padding?.resolve(const {}) ??
+        // Material's own for a text button with an icon.
+        const EdgeInsetsDirectional.only(
+          start: BifrostSpace.s12,
+          end: BifrostSpace.s16,
+        );
+    // TextButton.icon's own gap: 8 at the normal size, closing to 4 as the
+    // text doubles.
+    final growth =
+        ((scaler.scale(_gapFontSize) / _gapFontSize).clamp(1.0, 2.0)) - 1;
+    final gap = BifrostSpace.s8 - BifrostSpace.s4 * growth;
+
+    return padding.horizontal +
+        (style?.iconSize?.resolve(const {}) ?? _iconSize) +
+        gap +
+        width;
+  }
+
+  /// The font size TextButton.icon scales its gap by, when the button sets
+  /// no text style of its own.
+  static const double _gapFontSize = 14;
+
+  /// The icon size of a text button whose theme sets none.
+  static const double _iconSize = 18;
+
+  /// What the indicator says for [state].
+  static String _sentence(AppLocalizations l10n, BatchAutofillState state) =>
+      switch (state.stage) {
+        BatchStage.running => l10n.autofillBatchIndicatorRunning(
+          state.done,
+          state.plan?.units.length ?? 0,
+        ),
+        BatchStage.paused => l10n.autofillBatchIndicatorPaused,
+        BatchStage.finished when state.needYou > 0 =>
+          l10n.autofillBatchIndicatorNeedYou(state.needYou),
+        BatchStage.finished => l10n.autofillBatchIndicatorDone,
+        // Never shown: there is no batch to follow.
+        BatchStage.idle => '',
+      };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(batchAutofillControllerProvider);
     if (!state.showsIndicator) return const SizedBox.shrink();
 
-    final l10n = AppLocalizations.of(context);
-    final text = switch (state.stage) {
-      BatchStage.running => l10n.autofillBatchIndicatorRunning(
-        state.done,
-        state.plan?.units.length ?? 0,
-      ),
-      BatchStage.paused => l10n.autofillBatchIndicatorPaused,
-      BatchStage.finished when state.needYou > 0 =>
-        l10n.autofillBatchIndicatorNeedYou(state.needYou),
-      BatchStage.finished => l10n.autofillBatchIndicatorDone,
-      // Never shown: there is no batch to follow.
-      BatchStage.idle => '',
-    };
+    final text = _sentence(AppLocalizations.of(context), state);
     // What the badge says: the progress, or who is waiting. Paused and done
     // say it in the sentence alone.
     final figure = switch (state.stage) {
@@ -49,7 +107,13 @@ class BatchAutofillIndicator extends ConsumerWidget {
 
     // The sentence needs the width the search field and the buttons leave:
     // below the medium tier it overflows the bar, so the icon speaks for it.
-    if (Breakpoint.from(context) case Breakpoint.phone || Breakpoint.compact) {
+    final sentence =
+        showsSentence ??
+        switch (Breakpoint.from(context)) {
+          Breakpoint.phone || Breakpoint.compact => false,
+          Breakpoint.medium || Breakpoint.expanded => true,
+        };
+    if (!sentence) {
       return IconButton(
         tooltip: text,
         icon: Badge(

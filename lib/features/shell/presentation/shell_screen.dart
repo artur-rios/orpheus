@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,41 +107,153 @@ class ShellScreen extends ConsumerWidget {
   /// and the preferences. A plain [AppBar], which the shell lines up with the
   /// page and gives its page title.
   AppBar _appBar(BuildContext context, ShellDestination destination) {
-    final l10n = AppLocalizations.of(context);
-    final breakpoint = Breakpoint.from(context);
+    final title = destination.label(AppLocalizations.of(context));
 
     return AppBar(
-      title: Text(destination.label(l10n)),
-      actions: [
-        // The field itself where there is room for it, and a field that takes
-        // the bar over when there is not: a search box squeezed into a phone's
-        // app bar beside a title is a box too small to read what was typed
-        // into it.
-        //
-        // A little narrower in a compact window, to leave the room a running
-        // autofill's button takes: the title is already tight there.
-        if (!breakpoint.usesBottomNavigation)
-          SizedBox(
-            width: breakpoint == Breakpoint.compact ? 272 : 320,
-            child: const _SearchField(),
-          )
-        else
-          const _PhoneSearchButton(),
-        // A batch autofill outlives its screen: this is the way back to it
-        // for as long as it runs or waits for the owner.
-        const BatchAutofillIndicator(),
-        IconButton(
-          tooltip: l10n.statsOpen,
-          icon: const Icon(Icons.insights_outlined),
-          onPressed: () => unawaited(MusicStatsScreen.show(context)),
-        ),
-        IconButton(
-          tooltip: l10n.settingsTitle,
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => unawaited(PreferencesDialog.show(context)),
-        ),
-      ],
+      title: Text(title),
+      // One entry, which lays the bar's actions out in the room the bar
+      // really has: the rail or the sidebar beside it takes part of the
+      // window's width.
+      actions: [_BarActions(title: title)],
     );
+  }
+}
+
+/// The bar's actions: the search, a batch autofill's indicator, statistics
+/// and preferences, in that order.
+///
+/// Laid out in the room the bar offers them rather than by the window's tier
+/// alone: from a tablet's width the rail or the sidebar sits beside the bar,
+/// so the bar is narrower than the window. The title keeps [titleRoom], or its
+/// own width at the headline size where that is more; the search field gives
+/// up what the others need, down to [minSearchWidth]; and the indicator is its
+/// sentence only where its tier gives it one and the sentence leaves the field
+/// at least [compactSearchWidth].
+class _BarActions extends ConsumerWidget {
+  const _BarActions({required this.title});
+
+  /// The bar's title, whose room the actions leave.
+  final String title;
+
+  /// The least the title is left: the room it has in Portuguese at the
+  /// headline size, and the toolbar's spacing either side of it.
+  static const double titleRoom = 144 + _titleSpacing * 2;
+
+  /// The toolbar's spacing either side of its title, which the shell sets.
+  static const double _titleSpacing = BifrostSpace.s12;
+
+  /// The largest text scale an app bar draws its title at (Material's).
+  static const double _titleMaxScale = 1.34;
+
+  /// The search field's width in a compact window, and where a medium one
+  /// gives the indicator its sentence.
+  static const double compactSearchWidth = 272;
+
+  /// The search field's width from the medium tier up, room allowing.
+  static const double searchWidth = 320;
+
+  /// The narrowest the search field gets, still wide enough to read what was
+  /// typed into it.
+  static const double minSearchWidth = 160;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final breakpoint = Breakpoint.from(context);
+    final stats = IconButton(
+      tooltip: l10n.statsOpen,
+      icon: const Icon(Icons.insights_outlined),
+      onPressed: () => unawaited(MusicStatsScreen.show(context)),
+    );
+    final preferences = IconButton(
+      tooltip: l10n.settingsTitle,
+      icon: const Icon(Icons.settings_outlined),
+      onPressed: () => unawaited(PreferencesDialog.show(context)),
+    );
+
+    // Flexible, so that the bar's row tells the actions how wide it is.
+    return Flexible(
+      child: breakpoint.usesBottomNavigation
+          // A field that takes the bar over: a search box squeezed into a
+          // phone's app bar beside a title is a box too small to read what
+          // was typed into it.
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _PhoneSearchButton(),
+                // A batch autofill outlives its screen: this is the way back
+                // to it for as long as it runs or waits for the owner.
+                const BatchAutofillIndicator(),
+                stats,
+                preferences,
+              ],
+            )
+          : LayoutBuilder(
+              builder: (context, room) {
+                final batch = ref.watch(batchAutofillControllerProvider);
+                final available = room.maxWidth - _titleRoom(context);
+                // The two icon buttons, each a whole target wide.
+                const buttons = BifrostSizes.minTarget * 2;
+
+                var sentence = false;
+                var indicator = 0.0;
+                if (batch.showsIndicator) {
+                  if (breakpoint
+                      case Breakpoint.medium || Breakpoint.expanded) {
+                    final width = BatchAutofillIndicator.sentenceWidth(
+                      context,
+                      batch,
+                    );
+                    sentence =
+                        available - buttons - width >= compactSearchWidth;
+                    indicator = sentence ? width : BifrostSizes.minTarget;
+                  } else {
+                    indicator = BifrostSizes.minTarget;
+                  }
+                }
+                final field = (available - buttons - indicator).clamp(
+                  minSearchWidth,
+                  breakpoint == Breakpoint.compact
+                      ? compactSearchWidth
+                      : searchWidth,
+                );
+
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(width: field, child: const _SearchField()),
+                    // A batch autofill outlives its screen: this is the way
+                    // back to it for as long as it runs or waits for the
+                    // owner.
+                    BatchAutofillIndicator(showsSentence: sentence),
+                    stats,
+                    preferences,
+                  ],
+                );
+              },
+            ),
+    );
+  }
+
+  /// The room the title keeps: [titleRoom], or the title's own width at the
+  /// headline size (the smallest the bar steps it down to) where that is
+  /// more, so that it is not cut while the search field can still give way.
+  double _titleRoom(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: _titleMaxScale),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+
+    return max(titleRoom, width + _titleSpacing * 2);
   }
 }
 

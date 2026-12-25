@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,9 @@ import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
 import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/core/theme/breakpoints.dart';
+import 'package:orpheus/features/autofill/domain/autofill_field.dart';
+import 'package:orpheus/features/autofill/domain/batch_plan.dart';
+import 'package:orpheus/features/autofill/presentation/batch_autofill_indicator.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/presentation/library_folders_view.dart';
 import 'package:orpheus/features/library/presentation/scan_strip.dart';
@@ -25,6 +29,7 @@ import 'package:orpheus/features/shell/presentation/brand.dart';
 import 'package:orpheus/features/shell/presentation/playback_bar.dart';
 import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 
+import '../../../support/batch_autofill_fixtures.dart';
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
@@ -741,6 +746,193 @@ void main() {
             .color,
         dark.background,
       );
+    },
+  );
+
+  /// A batch of two records held on MusicBrainz, so it is running, and its
+  /// indicator is in the bar.
+  Future<Harness> aRunningBatch() async {
+    final records = [...albumOf('Alpha'), ...albumOf('Beta')];
+    final harness = batchHarness(records);
+    final gate = Completer<void>();
+    harness.metadata.hold = gate.future;
+    addTearDown(() => gate.isCompleted ? null : gate.complete());
+    await harness.read(batchAutofillControllerProvider.notifier).start(
+      planBatch(records, records),
+      const {AutofillField.artist},
+    );
+
+    return harness;
+  }
+
+  /// The bar's title, [text].
+  Finder barTitle(String text) =>
+      find.descendant(of: find.byType(AppBar), matching: find.text(text));
+
+  for (final (locale, title) in [
+    (const Locale('en'), 'Music'),
+    (const Locale('pt', 'BR'), 'Músicas'),
+  ]) {
+    for (final width in [
+      600.0,
+      640.0,
+      700.0,
+      800.0,
+      1023.0,
+      1024.0,
+      1100.0,
+      1200.0,
+      1300.0,
+      1439.0,
+      1440.0,
+      1920.0,
+    ]) {
+      testWidgets('GivenARunningBatchAtEveryWidth_WhenTheShellIsShown_ThenTheTitleKeepsItsRoomAndNothingOverflows'
+          '${locale.languageCode}${width.round()}', (tester) async {
+        final harness = await aRunningBatch();
+        final window = Size(width, 900);
+
+        await tester.pumpHarness(
+          harness,
+          const ShellScreen(),
+          window: window,
+          locale: locale,
+        );
+
+        expect(tester.takeException(), isNull);
+        final name = tester.getRect(barTitle(title));
+        // 144 px, or the whole title where it is shorter: "Music" at the
+        // headline size is narrower than that.
+        final headline = TextPainter(
+          text: TextSpan(
+            text: title,
+            style: Theme.of(
+              tester.element(find.byType(ShellScreen)),
+            ).textTheme.titleLarge,
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        addTearDown(headline.dispose);
+        expect(name.width, greaterThanOrEqualTo(min(144, headline.width)));
+        expect(
+          name.right,
+          lessThanOrEqualTo(tester.getRect(find.byType(TextField)).left),
+        );
+        expect(
+          tester.getRect(find.byIcon(Icons.settings_outlined)).right,
+          lessThanOrEqualTo(window.width),
+        );
+      });
+    }
+  }
+
+  testWidgets(
+    'GivenNoBatchAt600Wide_WhenTheShellIsShownInPortuguese_ThenTheTitleIsWhole',
+    (tester) async {
+      final harness = Harness(library: library);
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(600, 900),
+        locale: const Locale('pt', 'BR'),
+      );
+
+      // Its width at the headline size, the smallest the bar steps it down
+      // to, with nothing cut off.
+      final headline = Theme.of(tester.element(find.byType(ShellScreen)))
+          .textTheme
+          .titleLarge;
+      final natural = TextPainter(
+        text: TextSpan(text: 'Músicas', style: headline),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      addTearDown(natural.dispose);
+      expect(tester.getSize(barTitle('Músicas')).width, natural.width);
+    },
+  );
+
+  testWidgets(
+    'GivenARunningBatchAt1024Wide_WhenTheShellIsShown_ThenTheIndicatorIsItsBadge',
+    (tester) async {
+      final harness = await aRunningBatch();
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(1024, 900),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(BatchAutofillIndicator),
+          matching: find.byType(Badge),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Autofilling 0/2'), findsNothing);
+      expect(find.byTooltip('Autofilling 0/2'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenARunningBatchAt1440Wide_WhenTheShellIsShown_ThenTheIndicatorIsItsSentence',
+    (tester) async {
+      final harness = await aRunningBatch();
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(1440, 900),
+      );
+
+      expect(find.text('Autofilling 0/2'), findsOneWidget);
+      expect(find.byType(Badge), findsNothing);
+      // Measured before it is drawn, to know whether it fits: the
+      // measure is the width it is drawn at.
+      final indicator = find.byType(BatchAutofillIndicator);
+      expect(
+        BatchAutofillIndicator.sentenceWidth(
+          tester.element(indicator),
+          harness.read(batchAutofillControllerProvider),
+        ),
+        closeTo(tester.getSize(indicator).width, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenTheSearchFieldAt600Wide_WhenTyped_ThenWhatWasTypedIsStillReadAndCleared',
+    (tester) async {
+      // At its narrowest: a batch's badge beside it.
+      final harness = await aRunningBatch();
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(600, 900),
+      );
+      expect(tester.getSize(find.byType(TextField)).width, 160);
+
+      await tester.enterText(find.byType(TextField), 'alpha');
+      await tester.pumpAndSettle();
+
+      expect(harness.read(searchTermProvider), 'alpha');
+      expect(find.byType(SearchResultsView), findsOneWidget);
+      final field = tester.getRect(find.byType(TextField));
+      final typed = tester.getRect(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.contains(typed.topLeft), isTrue);
+      expect(field.contains(typed.bottomRight), isTrue);
+
+      await tester.tap(find.byTooltip('Clear the search'));
+      await tester.pumpAndSettle();
+
+      expect(harness.read(searchTermProvider), isEmpty);
+      expect(find.byType(SearchResultsView), findsNothing);
     },
   );
 }
