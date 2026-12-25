@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_access.dart';
 import '../../library/domain/music_entry.dart';
 import '../application/autofill_controller.dart';
@@ -195,27 +196,41 @@ class _Review extends ConsumerWidget {
     final controller = ref.read(autofillControllerProvider.notifier);
     final release = state.release;
 
+    final field = TextField(
+      controller: query,
+      decoration: InputDecoration(labelText: l10n.autofillSearchLabel),
+      onSubmitted: (text) => unawaited(controller.search(text)),
+    );
+    void searchAgain() => unawaited(controller.search(query.text));
+
     return ListView(
       padding: const EdgeInsets.all(BifrostSpace.s16),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: query,
-                decoration: InputDecoration(
-                  labelText: l10n.autofillSearchLabel,
-                ),
-                onSubmitted: (text) => unawaited(controller.search(text)),
+        // On a phone the action has a line of its own under the field, at
+        // its edge: beside it, it leaves the field no room for the words,
+        // and with large text it does not fit at all.
+        if (Breakpoint.from(context) == Breakpoint.phone)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              field,
+              BifrostLinkButton(
+                onPressed: searchAgain,
+                label: Text(l10n.autofillSearchAgain),
               ),
-            ),
-            const SizedBox(width: BifrostSpace.s8),
-            TextButton(
-              onPressed: () => unawaited(controller.search(query.text)),
-              child: Text(l10n.autofillSearchAgain),
-            ),
-          ],
-        ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: BifrostSpace.s8),
+              TextButton(
+                onPressed: searchAgain,
+                child: Text(l10n.autofillSearchAgain),
+              ),
+            ],
+          ),
         const SizedBox(height: BifrostSpace.s16),
         if (release == null)
           Text(l10n.autofillNothingFound, style: theme.textTheme.titleMedium)
@@ -271,13 +286,30 @@ class _ReleaseHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
+    final tile = ListTile(
+      title: Text(release.title, style: theme.textTheme.titleMedium),
+      subtitle: Text(_describe(release)),
+    );
+    if (candidates.length < 2) return Card(child: tile);
+
+    // The other releases are offered on a line of their own under the
+    // release's text, at its keyline: beside the title, a button competes
+    // with it for one row and loses on a phone.
     return Card(
-      child: ListTile(
-        title: Text(release.title, style: theme.textTheme.titleMedium),
-        subtitle: Text(_describe(release)),
-        trailing: candidates.length < 2
-            ? null
-            : MenuAnchor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tile,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: BifrostSpace.s16,
+              end: BifrostSpace.s16,
+              bottom: BifrostSpace.s4,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MenuAnchor(
                 menuChildren: [
                   for (final candidate in candidates)
                     MenuItemButton(
@@ -291,11 +323,14 @@ class _ReleaseHeader extends ConsumerWidget {
                       ),
                     ),
                 ],
-                builder: (context, menu, _) => TextButton(
+                builder: (context, menu, _) => BifrostLinkButton(
                   onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                  child: Text(l10n.autofillDifferentRelease),
+                  label: Text(l10n.autofillDifferentRelease),
                 ),
               ),
+            ),
+          ),
+        ],
       ),
     );
   }

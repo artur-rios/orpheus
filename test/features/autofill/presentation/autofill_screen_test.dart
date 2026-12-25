@@ -617,6 +617,85 @@ void main() {
   );
 
   testWidgets(
+    'GivenAReleaseUnderReview_WhenItsHeaderIsDrawnOnASmallPhoneWithLargeText_ThenTheActionSitsUnderTheTextAndNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = harnessFor();
+
+      await tester.pumpHarness(
+        harness,
+        AutofillScreen(
+          entries: record,
+          fields: const {AutofillField.album},
+          kind: AutofillKind.record,
+        ),
+        window: const Size(360, 640),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final action = find.widgetWithText(TextButton, 'Different release');
+      expect(action, findsOneWidget);
+      final header = find.ancestor(of: action, matching: find.byType(Card));
+      final title = tester.getRect(
+        find.descendant(of: header, matching: find.text('OK Computer')),
+      );
+      final details = tester.getRect(
+        find.descendant(of: header, matching: find.text('Radiohead · 1997')),
+      );
+      final label = tester.getRect(
+        find.descendant(of: action, matching: find.text('Different release')),
+      );
+
+      // On a line of its own under the release's text, starting where the
+      // text starts.
+      expect(label.top, greaterThanOrEqualTo(details.bottom));
+      expect(label.left, closeTo(title.left, 0.5));
+      expect(label.right, lessThanOrEqualTo(tester.getRect(header).right));
+
+      // It still opens the other releases, once scrolled to.
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('OK Computer (Remastered)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenASmallPhoneWithLargeText_WhenTheSearchIsDrawn_ThenSearchAgainSitsUnderTheFieldAndNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = harnessFor();
+
+      await tester.pumpHarness(
+        harness,
+        AutofillScreen(
+          entries: record,
+          fields: const {AutofillField.album},
+          kind: AutofillKind.record,
+        ),
+        window: const Size(360, 640),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final field = tester.getRect(find.byType(TextField));
+      final again = tester.getRect(find.text('Search again'));
+      expect(again.top, greaterThanOrEqualTo(field.bottom));
+      expect(again.left, closeTo(field.left, 0.5));
+
+      await tester.enterText(find.byType(TextField), 'amnesiac');
+      await tester.tap(find.widgetWithText(TextButton, 'Search again'));
+      await tester.pumpAndSettle();
+      expect(harness.metadata.releaseQueries.last.text, 'amnesiac');
+    },
+  );
+
+  testWidgets(
     'GivenTheOwnerCancelsMidWrite_WhenItFinishes_ThenTheFileNeverReachedIsNamedAsNotWritten',
     (tester) async {
       final harness = harnessFor();
