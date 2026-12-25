@@ -480,7 +480,16 @@ class _ViewSwitcher extends StatelessWidget {
     final button = SegmentedButton<MusicView>(
       segments: [
         for (final view in MusicView.values)
-          ButtonSegment(value: view, label: Text(view.label(l10n))),
+          ButtonSegment(
+            value: view,
+            // On one line always: a label that does not fit its segment, as
+            // on a small phone with large text, is drawn smaller rather than
+            // broken mid-word.
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(view.label(l10n)),
+            ),
+          ),
       ],
       selected: {selected},
       showSelectedIcon: false,
