@@ -1,0 +1,1239 @@
+// The screens the screenshot harness draws, and the library they are drawn
+// over.
+//
+// Every screen is the real `OrpheusApp` in an `UncontrolledProviderScope`
+// over the suite's own `Harness` (`test/support/`), as the shell's tests pump
+// it: every store in memory, the engine and the platform faked, so no capture
+// reads a disk, opens libmpv or reaches a network, and a capture changes only
+// when the app does. Each screen is brought to its state the way the suite's
+// tests bring it there: through the controllers and the fakes, and the taps
+// an owner makes.
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/app.dart';
+import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/features/autofill/domain/autofill_field.dart';
+import 'package:orpheus/features/autofill/domain/batch_plan.dart';
+import 'package:orpheus/features/autofill/domain/release.dart';
+import 'package:orpheus/features/autofill/domain/tag_writer.dart';
+import 'package:orpheus/features/autofill/presentation/batch_autofill_indicator.dart';
+import 'package:orpheus/features/data_export/domain/data_export.dart';
+import 'package:orpheus/features/library/domain/cover_store.dart';
+import 'package:orpheus/features/library/domain/library_scan.dart';
+import 'package:orpheus/features/library/domain/music_catalog.dart';
+import 'package:orpheus/features/library/domain/music_entry.dart';
+import 'package:orpheus/features/library/domain/music_grouping.dart';
+import 'package:orpheus/features/lyrics/domain/lyrics.dart';
+import 'package:orpheus/features/playback/application/music_browse_controller.dart';
+import 'package:orpheus/features/playback/domain/media_player.dart';
+import 'package:orpheus/features/playback/domain/music_layout.dart';
+import 'package:orpheus/features/playback/domain/playback_position_store.dart';
+import 'package:orpheus/features/playback/domain/track_energy.dart';
+import 'package:orpheus/features/playlists/domain/playlist.dart';
+import 'package:orpheus/features/shell/domain/shell_destination.dart';
+import 'package:orpheus/features/stats/domain/play_history.dart';
+import 'package:orpheus/features/updates/domain/update_installer.dart';
+
+import '../../test/support/entries.dart';
+import '../../test/support/fake_updates.dart';
+import '../../test/support/fakes.dart';
+import '../../test/support/test_container.dart';
+
+/// Pumps the app into a screen's state, its stored theme [mode], and returns
+/// the harness it runs over.
+typedef OpenScreen = Future<Harness> Function(
+  WidgetTester tester,
+  ThemeMode mode,
+);
+
+/// One screen of the set: how it is reached, and what it must show.
+class Screen {
+  /// Creates a screen.
+  const Screen(
+    this.name, {
+    required this.open,
+    required this.expects,
+    this.platform,
+  });
+
+  /// The capture's name, as the file names it.
+  final String name;
+
+  /// Pumps the app and brings it to this screen.
+  final OpenScreen open;
+
+  /// Texts the screen shows only in its state: each is looked for once the
+  /// screen is open, and a capture without one fails, so a wrong state is
+  /// never drawn as if it were the screen.
+  final List<String> expects;
+
+  /// The platform the screen is drawn as, where the suite's default (Android,
+  /// whose typography is Roboto and nothing after it) would draw a glyph
+  /// Roboto lacks as a box: Linux's typography is Roboto too, then the
+  /// fallbacks a Linux desktop has, DejaVu Sans among them. `null` for the
+  /// suite's default.
+  final TargetPlatform? platform;
+}
+
+// --- The library ------------------------------------------------------------
+//
+// One library for every screen: eight artists, fourteen records and 120
+// songs across six genres, with short and long names and one record whose
+// title no window shows whole. Twelve records carry a sleeve painted here;
+// two have none.
+
+/// The moment the fixture is set at: the plays' dates, the auto playlists'
+/// thirty days and the last scan are measured against it.
+final DateTime _now = DateTime.utc(2026, 12, 20, 18);
+
+/// The owner's music folder.
+const String _musicFolder = '/home/test/Music';
+
+/// A second folder, on a disk that is not always there.
+const String _archiveFolder = '/media/archive/Music';
+
+/// The shapes a sleeve is painted with.
+enum _Shape { circle, ring, stripes, square, sun, diamond, bars }
+
+/// A sleeve: a flat ground and one shape on it.
+class _Sleeve {
+  const _Sleeve(this.ground, this.ink, this.shape);
+
+  /// The ground's colour, as `0xRRGGBB`.
+  final int ground;
+
+  /// The shape's colour, as `0xRRGGBB`.
+  final int ink;
+
+  final _Shape shape;
+}
+
+/// A record of the fixture.
+class _Record {
+  const _Record(
+    this.artist,
+    this.title,
+    this.year,
+    this.genres,
+    this.tracks, [
+    this.sleeve,
+  ]);
+
+  final String artist;
+  final String title;
+  final int year;
+  final List<String> genres;
+  final int tracks;
+
+  /// The sleeve, or `null` for a record without one.
+  final _Sleeve? sleeve;
+}
+
+const List<_Record> _records = [
+  _Record(
+    'Ana Lua',
+    'Maré Alta',
+    2019,
+    ['MPB'],
+    10,
+    _Sleeve(0x1F6F8B, 0xF2C14E, _Shape.sun),
+  ),
+  _Record(
+    'Ana Lua',
+    'Cartas ao Vento',
+    2022,
+    ['MPB'],
+    9,
+    _Sleeve(0xE8D5B7, 0xB33F40, _Shape.circle),
+  ),
+  _Record(
+    'Northern Static',
+    'Signal Fires',
+    2016,
+    ['Rock'],
+    8,
+    _Sleeve(0x23262B, 0xE4572E, _Shape.stripes),
+  ),
+  _Record(
+    'Northern Static',
+    'Low Orbit',
+    2020,
+    ['Electronic', 'Rock'],
+    11,
+    _Sleeve(0x0B132B, 0x5BC0BE, _Shape.ring),
+  ),
+  _Record(
+    'Harbour Lights Orchestra',
+    'Nocturnes for a Sleeping City',
+    2014,
+    ['Classical'],
+    7,
+    _Sleeve(0x2D3047, 0xE0A458, _Shape.diamond),
+  ),
+  _Record(
+    'Mono Lake',
+    'Glass',
+    2021,
+    ['Electronic'],
+    9,
+    _Sleeve(0xA8DADC, 0x1D3557, _Shape.square),
+  ),
+  _Record(
+    'Mono Lake',
+    'Tidelines',
+    2023,
+    ['Electronic'],
+    8,
+    _Sleeve(0x457B9D, 0xF1FAEE, _Shape.bars),
+  ),
+  _Record(
+    'Juniper & the Owls',
+    'Kitchen Table Songs',
+    2018,
+    ['Folk'],
+    10,
+    _Sleeve(0x8A9A5B, 0xF4E8C1, _Shape.circle),
+  ),
+  _Record('Juniper & the Owls', 'Woodsmoke', 2024, ['Folk'], 6),
+  _Record(
+    'Tiago Serra',
+    'Quiet Hours',
+    2017,
+    ['Jazz'],
+    9,
+    _Sleeve(0x3D2C2E, 0xD4A373, _Shape.ring),
+  ),
+  _Record(
+    'Velvet Arcade',
+    'The Unbearably Long Title of a Record That Will Not Fit on Any Screen You Own',
+    2015,
+    ['Rock'],
+    8,
+    _Sleeve(0x6A0572, 0xF7B801, _Shape.diamond),
+  ),
+  _Record(
+    'Velvet Arcade',
+    'Neon Saints',
+    2019,
+    ['Rock'],
+    10,
+    _Sleeve(0x111111, 0xFF4F79, _Shape.stripes),
+  ),
+  _Record(
+    'Quiet Engines',
+    'Blue Hour Sessions',
+    2020,
+    ['Jazz'],
+    7,
+    _Sleeve(0x264653, 0xE9C46A, _Shape.sun),
+  ),
+  _Record('Quiet Engines', 'Afterglow', 2025, ['Jazz'], 8),
+];
+
+/// The words a song's title starts with.
+final List<String> _firstWords =
+    'Silver Paper Northern Quiet Golden Hollow Electric Slow Burning '
+            'Distant Velvet Broken Midnight Summer Winter'
+        .split(' ');
+
+/// The words it ends with.
+final List<String> _secondWords =
+    'Morning Boats Lights Rooms Hours Rivers Letters Engines Gardens '
+            'Bridges Signals Tides Windows Houses Roads'
+        .split(' ');
+
+/// The title of the library's [index]th song: two words, unique, with a few
+/// short and long ones among them.
+String _titleOf(int index) => switch (index) {
+  4 => 'Rain',
+  17 => 'Everything I Meant to Say on the Last Night of the Summer',
+  33 => 'Ok',
+  61 => 'A Very Long Way Home by the Coast Road',
+  _ => '${_firstWords[index % 15]} ${_secondWords[(index ~/ 15 + index) % 15]}',
+};
+
+/// Each record's sleeve, painted and encoded as a PNG, by record title.
+final Map<String, Uint8List> _sleeves = {
+  for (final record in _records)
+    if (record.sleeve case final sleeve?) record.title: _paint(sleeve),
+};
+
+/// The 120 songs, record by record.
+final List<MusicEntry> _library = [
+  for (final (r, record) in _records.indexed)
+    for (var n = 1; n <= record.tracks; n++)
+      _song(record, n, _records.take(r).fold(n - 1, (at, x) => at + x.tracks)),
+];
+
+/// Track [track] of [record], the library's [index]th song.
+MusicEntry _song(_Record record, int track, int index) => entry(
+  id: '${'$track'.padLeft(2, '0')} ${_titleOf(index)}',
+  title: _titleOf(index),
+  artist: record.artist,
+  albumArtist: record.artist,
+  album: record.title,
+  genres: record.genres,
+  track: track,
+  year: record.year,
+  coverId: switch (_sleeves[record.title]) {
+    final bytes? => coverIdOf(bytes),
+    null => null,
+  },
+  duration: record.title == _playingRecord && track == _playingTrack
+      ? _playingLength
+      : Duration(seconds: 150 + (index * 37) % 220),
+  directory: '$_musicFolder/${record.artist}/${record.title}',
+);
+
+/// The record the song that plays is on: Mono Lake's *Glass*.
+const String _playingRecord = 'Glass';
+
+/// Which of its tracks plays.
+const int _playingTrack = 3;
+
+/// How long the song that plays is.
+const Duration _playingLength = Duration(minutes: 4, seconds: 44);
+
+/// How far into it the engine reports it has got.
+const Duration _playingAt = Duration(minutes: 1, seconds: 12);
+
+/// The song that plays.
+final MusicEntry _playing = _library.singleWhere(
+  (song) =>
+      song.album == _playingRecord && song.metadata.track == _playingTrack,
+);
+
+/// The sound bars' spectrum for the song that plays: sixteen bands, the low
+/// ones louder, swelling and falling at their own pace.
+final MeasuredEnergy _energy = () {
+  const bands = TrackEnergy.defaultBands;
+  const frame = Duration(milliseconds: 50);
+  final frames = _playingLength.inMilliseconds ~/ frame.inMilliseconds + 1;
+  final levels = Uint8List(frames * bands);
+  for (var f = 0; f < frames; f++) {
+    for (var b = 0; b < bands; b++) {
+      final base = 235 - b * 9;
+      final swell = 0.5 + 0.5 * math.sin(f * 0.21 + b * 0.9);
+      levels[f * bands + b] = (base * (0.35 + 0.65 * swell)).round();
+    }
+  }
+  return MeasuredEnergy(levels: levels, bands: bands, frame: frame);
+}();
+
+/// The words of the song that plays, synced, a line every six seconds.
+final Lyrics _lyrics = Lyrics.synced([
+  for (final (n, line) in const [
+    'Morning finds the window open',
+    'Paper boats along the sill',
+    'Every light across the water',
+    'Holding on and holding still',
+    'I have counted all the rivers',
+    'Running down to where you are',
+    'Glass between us, glass between us',
+    'Close enough to see how far',
+    'Turn the radio down slowly',
+    'Let the static say the rest',
+    'All the hours we were given',
+    'Folded neatly in a chest',
+    'Morning finds the window open',
+    'Glass between us, glass between us',
+  ].indexed)
+    LyricLine(
+      text: line,
+      at: Duration(seconds: 24 + n * 6),
+    ),
+]);
+
+/// The plays: forty songs, each played a different number of times, the
+/// latest in the thirty days before [_now].
+PlayHistory _history() {
+  final tracks = <String, TrackPlays>{};
+  for (var i = 0; i < _library.length; i += 3) {
+    final song = _library[i];
+    final plays = 1 + (i * 7) % 23;
+    final recent = [
+      for (var p = 0; p < math.min(plays, 6); p++)
+        _now.subtract(Duration(days: (i + p * 4) % 28, hours: p * 3)),
+    ]..sort();
+    tracks[song.file.path] = TrackPlays(
+      path: song.file.path,
+      plays: plays,
+      lastPlayedAt: recent.last,
+      recent: recent,
+    );
+  }
+  return PlayHistory(tracks: tracks);
+}
+
+/// The owner's two playlists.
+List<Playlist> _playlists() => [
+  _playlist('pl-road', 'Road trip', [
+    3,
+    12,
+    25,
+    31,
+    40,
+    47,
+    58,
+    66,
+    79,
+    88,
+    95,
+    101,
+    110,
+    117,
+  ]),
+  _playlist('pl-late', 'Late night', [6, 19, 44, 64, 71, 83, 99, 112, 119]),
+];
+
+Playlist _playlist(String id, String name, List<int> songs) => Playlist(
+  id: id,
+  name: name,
+  entries: [
+    for (final (n, index) in songs.indexed)
+      PlaylistEntry(
+        id: '$id-$n',
+        path: _library[index].file.path,
+        title: _library[index].title,
+        artist: _library[index].artist,
+        album: _library[index].album,
+        duration: _library[index].metadata.duration,
+      ),
+  ],
+  createdAt: DateTime.utc(2026, 3, 14),
+  modifiedAt: DateTime.utc(2026, 11, 2),
+);
+
+// --- Sleeves ----------------------------------------------------------------
+
+/// [sleeve], painted at 240 pixels a side and encoded as a PNG.
+Uint8List _paint(_Sleeve sleeve) {
+  const side = 240;
+  const middle = side / 2;
+  return _png(side, side, (x, y) {
+    final dx = x - middle;
+    final dy = y - middle;
+    final inked = switch (sleeve.shape) {
+      _Shape.circle => dx * dx + dy * dy < 70 * 70,
+      _Shape.ring => dx * dx + dy * dy < 82 * 82 && dx * dx + dy * dy > 56 * 56,
+      _Shape.stripes => ((x + y) ~/ 30).isEven,
+      _Shape.square => dx.abs() < 62 && dy.abs() < 62,
+      _Shape.sun => dx * dx + (y - side) * (y - side) < 112 * 112,
+      _Shape.diamond => dx.abs() + dy.abs() < 86,
+      _Shape.bars => x % 30 < 18 && y > side - 40 - (((x ~/ 30) * 53) % 150),
+    };
+    return inked ? sleeve.ink : sleeve.ground;
+  });
+}
+
+/// An RGB PNG of [width] by [height], each pixel `0xRRGGBB` as [rgb] says.
+Uint8List _png(int width, int height, int Function(int x, int y) rgb) {
+  final raw = BytesBuilder(copy: false);
+  for (var y = 0; y < height; y++) {
+    raw.addByte(0);
+    for (var x = 0; x < width; x++) {
+      final colour = rgb(x, y);
+      raw
+        ..addByte(colour >> 16 & 0xFF)
+        ..addByte(colour >> 8 & 0xFF)
+        ..addByte(colour & 0xFF);
+    }
+  }
+  final header = ByteData(13)
+    ..setUint32(0, width)
+    ..setUint32(4, height)
+    ..setUint8(8, 8)
+    ..setUint8(9, 2);
+  return (BytesBuilder(copy: false)
+        ..add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        ..add(_chunk('IHDR', header.buffer.asUint8List()))
+        ..add(_chunk('IDAT', ZLibEncoder().convert(raw.takeBytes())))
+        ..add(_chunk('IEND', const [])))
+      .takeBytes();
+}
+
+List<int> _chunk(String type, List<int> data) {
+  final body = [...type.codeUnits, ...data];
+  final length = ByteData(4)..setUint32(0, data.length);
+  final crc = ByteData(4)..setUint32(0, _crc32(body));
+  return [...length.buffer.asUint8List(), ...body, ...crc.buffer.asUint8List()];
+}
+
+int _crc32(List<int> bytes) {
+  var crc = 0xFFFFFFFF;
+  for (final byte in bytes) {
+    crc ^= byte;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = crc & 1 == 1 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+    }
+  }
+  return crc ^ 0xFFFFFFFF;
+}
+
+// --- The harness ------------------------------------------------------------
+
+/// A harness over the library, its preferences stored with the theme [mode]
+/// and the [folders].
+///
+/// [library] false is a first launch: no songs, no plays, no playlists.
+/// Every tag of the library can be read and written, and MusicBrainz knows
+/// every record, as autofill's tests script it; a write rescans, and the
+/// rescan finds the same library rather than walking a disk.
+Harness _harness(
+  ThemeMode mode, {
+  bool library = true,
+  bool plays = true,
+  List<String> folders = const [_musicFolder],
+  LibraryScanner? scanner,
+  Set<String> missing = const {},
+  ScriptedReleaseSource? releases,
+  ScriptedUpdateInstaller? updates,
+}) {
+  final songs = library ? _library : const <MusicEntry>[];
+  final harness = Harness(
+    library: songs,
+    missingTracks: missing,
+    settings: InMemorySettingsStore(themeMode: mode, libraryFolders: folders),
+    scanner:
+        scanner ??
+        ScriptedScanner([
+          ScanCompleted(
+            catalog: MusicCatalog(
+              entries: albumArtistsAcross(songs),
+              scannedAt: _now,
+            ),
+            report: ScanReport(
+              tracks: songs.length,
+              added: 0,
+              removed: 0,
+              reused: songs.length,
+            ),
+          ),
+        ]),
+    analysis: ScriptedTrackAnalysis({_playing.file.path: _energy}),
+    lyrics: ScriptedLyricsSource({_playing.file.path: _lyrics}),
+    playlists: library ? _playlists() : const [],
+    existingFolders: {_musicFolder},
+    now: _now,
+    releases: releases,
+    updates: updates,
+  );
+  if (library && plays) harness.plays.history = _history();
+
+  for (final song in songs) {
+    harness.tagWriter.files[song.file.path] = FileTags(
+      writable: AutofillField.values.toSet(),
+      values: {
+        AutofillField.title: song.title,
+        AutofillField.artist: song.artist,
+        AutofillField.albumArtist: song.albumArtist,
+        AutofillField.album: song.album,
+        AutofillField.trackNumber: song.metadata.track,
+        AutofillField.genre: song.metadata.genres.join('; '),
+      },
+      cover: _sleeves[song.album],
+    );
+  }
+
+  final candidates = <String, ReleaseCandidate>{};
+  final details = <String, ReleaseDetail>{};
+  for (final (r, record) in _records.indexed) {
+    final credit = [ArtistCredit(name: record.artist)];
+    final candidate = ReleaseCandidate(
+      id: 'rel-${r + 1}',
+      title: record.title,
+      artistCredit: credit,
+      trackCount: record.tracks,
+      date: '${record.year}',
+      country: 'XW',
+      status: 'Official',
+      primaryType: 'Album',
+      format: 'Digital Media',
+      score: 100,
+    );
+    candidates[record.title] = candidate;
+    details[candidate.id] = ReleaseDetail(
+      release: candidate,
+      tracks: [
+        for (final song in _library.where((s) => s.album == record.title))
+          ReleaseTrack(
+            disc: 1,
+            position: song.metadata.track!,
+            title: song.title!,
+            artistCredit: credit,
+            length: song.metadata.duration,
+          ),
+      ],
+    );
+  }
+  harness.metadata
+    ..candidatesFor = ((query) => [?candidates[query.album]])
+    ..releases = details;
+
+  return harness;
+}
+
+/// Starts the song that plays, as the owner starts a record, and reports it
+/// [_playingAt] in.
+Future<void> _play(Harness harness) async {
+  await harness
+      .read(audioPlaybackControllerProvider.notifier)
+      .playAlbum(_playing.file);
+  harness.player.report(
+    const PlaybackStatus(
+      isPlaying: true,
+      position: _playingAt,
+      duration: _playingLength,
+    ),
+  );
+}
+
+/// The whole application over [harness], after [before] has run against its
+/// loaded library: with the song playing when [playing], started before the
+/// first frame so the shell does not open the player for it.
+Future<Harness> _app(
+  WidgetTester tester,
+  Harness harness, {
+  bool playing = true,
+  Future<void> Function(Harness harness)? before,
+}) async {
+  for (final bytes in _sleeves.values) {
+    await harness.covers.put(bytes);
+  }
+  await harness.library();
+  if (playing) await _play(harness);
+  await before?.call(harness);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: harness.container,
+      child: const OrpheusApp(),
+    ),
+  );
+  await _settle(tester);
+  return harness;
+}
+
+/// [_app] over a library harness at the [destination].
+Future<Harness> _at(
+  WidgetTester tester,
+  ThemeMode mode,
+  ShellDestination destination, {
+  Future<void> Function(Harness harness)? before,
+}) => _app(
+  tester,
+  _harness(mode),
+  before: (harness) async {
+    harness.read(shellControllerProvider.notifier).go(destination);
+    await before?.call(harness);
+  },
+);
+
+/// Waits for the screen to come to rest, for ten seconds of frames at most:
+/// a screen that never does is a fault, not a wait.
+Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle(
+  const Duration(milliseconds: 100),
+  EnginePhase.sendSemanticsUpdate,
+  const Duration(seconds: 10),
+);
+
+/// Taps [target], scrolled into view first only where it is not in view:
+/// scrolling a row that is already there would move the list under it.
+Future<void> _tap(WidgetTester tester, Finder target) async {
+  if (target.hitTestable().evaluate().isEmpty) {
+    await tester.ensureVisible(target);
+    await _settle(tester);
+  }
+  await tester.tap(target);
+  await _settle(tester);
+}
+
+/// Taps the first of [targets] the screen shows: the same action is an icon
+/// in a narrow window and a labelled button in a wide one.
+Future<void> _tapEither(WidgetTester tester, List<Finder> targets) async {
+  for (final target in targets) {
+    if (target.evaluate().isNotEmpty) return _tap(tester, target.first);
+  }
+  throw StateError('None of $targets is on the screen.');
+}
+
+/// The rows of the list the Music area shows.
+Finder get _rows => find.descendant(
+  of: find.byKey(const ValueKey('rows')),
+  matching: find.byType(ListTile),
+);
+
+/// The Music area inside the record that plays.
+Future<Harness> _inRecord(WidgetTester tester, ThemeMode mode) => _app(
+  tester,
+  _harness(mode),
+  before: (harness) async => harness
+      .read(musicBrowseControllerProvider.notifier)
+      .openAlbum(_playing.album, _playing.albumArtist),
+);
+
+/// The Music area on Songs, three of them picked: one held, two tapped.
+Future<Harness> _threePicked(WidgetTester tester, ThemeMode mode) async {
+  final harness = await _app(
+    tester,
+    _harness(mode),
+    before: (harness) async => harness
+        .read(musicBrowseControllerProvider.notifier)
+        .show(MusicView.songs),
+  );
+  await tester.longPress(_rows.at(0));
+  await _settle(tester);
+  await _tap(tester, _rows.at(1));
+  await _tap(tester, _rows.at(2));
+  return harness;
+}
+
+/// The preferences, opened from the app bar.
+Future<Harness> _preferences(
+  WidgetTester tester,
+  ThemeMode mode, {
+  Uint8List? restoring,
+}) async {
+  final harness = await _app(tester, _harness(mode));
+  harness.fileOpener.next = restoring;
+  await _tap(tester, find.byTooltip('Preferences'));
+  return harness;
+}
+
+/// The statistics, opened from the app bar.
+Future<Harness> _statistics(
+  WidgetTester tester,
+  ThemeMode mode, {
+  bool plays = true,
+}) async {
+  final harness = await _app(tester, _harness(mode, plays: plays));
+  await _tap(tester, find.byTooltip('Statistics'));
+  return harness;
+}
+
+/// A JSON export of the library, its playlists and plays, made forty days
+/// before [_now] with one more playlist than the owner has now: what a
+/// restore reads straight into its choices.
+Uint8List _backup() => encodeDataExport(
+  buildDataExport(
+    ExportSources(
+      songs: _library,
+      playlists: [
+        ..._playlists(),
+        _playlist('pl-sunday', 'Sunday morning', [0, 9, 27, 50, 73]),
+      ],
+      history: _history(),
+      now: _now.subtract(const Duration(days: 40)),
+    ),
+  ),
+);
+
+/// The update the release check finds.
+ScriptedReleaseSource _newRelease() => ScriptedReleaseSource(
+  release(
+    notes:
+        'Folders on a memory card are scanned again after the card comes '
+        'back.\nThe player remembers the volume between sessions.\n'
+        'Fixes a crash when a playlist was renamed while it played.',
+  ),
+);
+
+/// The app with the update offered, as the check at startup offers it.
+Future<Harness> _updateOffered(
+  WidgetTester tester,
+  ThemeMode mode, {
+  ScriptedUpdateInstaller? installer,
+}) async {
+  final harness = await _app(
+    tester,
+    _harness(mode, releases: _newRelease(), updates: installer),
+  );
+  await harness.read(updateControllerProvider.notifier).checkAtStartup();
+  await _settle(tester);
+  return harness;
+}
+
+// --- The screens ------------------------------------------------------------
+
+/// The screens, each at three widths and in both themes.
+final List<Screen> screens = <Screen>[
+  Screen(
+    'music-artists',
+    open: (tester, mode) => _app(tester, _harness(mode)),
+    expects: const ['Harbour Lights Orchestra', 'Mono Lake'],
+  ),
+  Screen(
+    'music-albums-grid',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode),
+      before: (harness) async {
+        harness
+            .read(musicBrowseControllerProvider.notifier)
+            .show(MusicView.albums);
+        await harness
+            .read(musicLayoutControllerProvider.notifier)
+            .choose(MusicLayout.grid);
+      },
+    ),
+    expects: const ['Blue Hour Sessions'],
+  ),
+  Screen(
+    'music-album',
+    open: _inRecord,
+    expects: [_playingRecord, _playing.title!],
+  ),
+  const Screen(
+    'music-songs-selected',
+    open: _threePicked,
+    expects: ['3 selected'],
+  ),
+  Screen(
+    'music-empty',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode, library: false, folders: const []),
+      playing: false,
+    ),
+    expects: const ['Your library is empty.', 'Nothing is playing'],
+  ),
+  Screen(
+    'music-menu',
+    open: (tester, mode) async {
+      final harness = await _inRecord(tester, mode);
+      await _tap(tester, find.byTooltip('Actions for this track').first);
+      return harness;
+    },
+    expects: const ['Edit tags…', 'Add to playlist…'],
+  ),
+  Screen(
+    'search',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode),
+      before: (harness) async =>
+          harness.read(searchTermProvider.notifier).type('night'),
+    ),
+    expects: const ['Midnight'],
+  ),
+  Screen(
+    'search-none',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode),
+      before: (harness) async =>
+          harness.read(searchTermProvider.notifier).type('xylophone'),
+    ),
+    expects: const ['Nothing in the library matches “xylophone”.'],
+  ),
+  Screen(
+    'genres',
+    open: (tester, mode) => _at(tester, mode, ShellDestination.genres),
+    expects: const ['Electronic', 'Classical'],
+  ),
+  Screen(
+    'playlists',
+    open: (tester, mode) => _at(tester, mode, ShellDestination.playlists),
+    expects: const ['Road trip', 'Late night', 'Favourites lately'],
+  ),
+  Screen(
+    'playlists-grid',
+    open: (tester, mode) => _at(
+      tester,
+      mode,
+      ShellDestination.playlists,
+      before: (harness) => harness
+          .read(musicLayoutControllerProvider.notifier)
+          .choose(MusicLayout.grid),
+    ),
+    expects: const ['Road trip', 'Late night'],
+  ),
+  Screen(
+    'playlist',
+    open: (tester, mode) => _at(
+      tester,
+      mode,
+      ShellDestination.playlists,
+      before: (harness) async =>
+          harness.read(playlistBrowseProvider.notifier).open('pl-road'),
+    ),
+    expects: ['Road trip', _library[3].title!],
+  ),
+  Screen(
+    'queue',
+    open: (tester, mode) => _at(tester, mode, ShellDestination.queue),
+    expects: [_playing.title!],
+  ),
+  Screen(
+    'queue-empty',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode),
+      playing: false,
+      before: (harness) async => harness
+          .read(shellControllerProvider.notifier)
+          .go(ShellDestination.queue),
+    ),
+    expects: const ['Nothing is queued.'],
+  ),
+  Screen(
+    'folders',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(
+        mode,
+        folders: const [_musicFolder, _archiveFolder],
+        scanner: ScriptedScanner([
+          ScanCompleted(
+            catalog: MusicCatalog(
+              entries: albumArtistsAcross(_library),
+              scannedAt: _now,
+            ),
+            report: const ScanReport(
+              tracks: 120,
+              added: 3,
+              updated: 2,
+              removed: 1,
+              reused: 115,
+              unreadable: [
+                '$_musicFolder/Velvet Arcade/Demos/untitled 4.mp3',
+                '$_musicFolder/Ana Lua/Maré Alta/bonus track.flac',
+              ],
+              unreachableFolders: [_archiveFolder],
+            ),
+          ),
+        ]),
+      ),
+      before: (harness) async {
+        await harness.read(scanControllerProvider.notifier).scan();
+        harness
+            .read(shellControllerProvider.notifier)
+            .go(ShellDestination.folders);
+      },
+    ),
+    expects: const [_musicFolder, _archiveFolder, '2 files had tags'],
+  ),
+  Screen(
+    'folders-none',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode, folders: const []),
+      before: (harness) async => harness
+          .read(shellControllerProvider.notifier)
+          .go(ShellDestination.folders),
+    ),
+    expects: const ['No folders yet.'],
+  ),
+  Screen(
+    'scanning',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(
+        mode,
+        scanner: ScriptedScanner([
+          const ScanAdvanced(
+            ScanProgress(
+              filesFound: 120,
+              filesRead: 48,
+              walking: false,
+              folder: _musicFolder,
+            ),
+          ),
+        ]),
+      ),
+      before: (harness) => harness.read(scanControllerProvider.notifier).scan(),
+    ),
+    expects: const ['Reading 48 of 120'],
+  ),
+  Screen(
+    'resume',
+    open: (tester, mode) => _app(
+      tester,
+      _harness(mode),
+      playing: false,
+      before: (harness) async {
+        await harness
+            .read(playbackPositionsProvider)
+            .record(
+              PlaybackPosition(
+                path: _playing.file.path,
+                position: const Duration(minutes: 2, seconds: 5),
+                updatedAt: _now.subtract(const Duration(days: 1)),
+              ),
+            );
+        await harness
+            .read(audioPlaybackControllerProvider.notifier)
+            .playTrack(_playing.file);
+      },
+    ),
+    expects: const ['Continue from 02:05?', 'Start over'],
+  ),
+  Screen(
+    'skipped',
+    open: (tester, mode) =>
+        _app(tester, _harness(mode, missing: {_playing.file.path})),
+    expects: ['Skipped “${_playing.title}”'],
+  ),
+  Screen(
+    'player',
+    open: (tester, mode) async {
+      final harness = await _app(tester, _harness(mode), playing: false);
+      // Started with the app on screen: the shell opens the player itself.
+      await _play(harness);
+      await _settle(tester);
+      return harness;
+    },
+    expects: [_playing.title!, _playing.artist!],
+  ),
+  Screen(
+    'player-lyrics',
+    open: (tester, mode) async {
+      final harness = await _app(tester, _harness(mode), playing: false);
+      await _play(harness);
+      await _settle(tester);
+      await _tap(tester, find.byIcon(Icons.lyrics_outlined));
+      return harness;
+    },
+    expects: const ['Glass between us, glass between us'],
+  ),
+  const Screen(
+    'statistics',
+    open: _statistics,
+    expects: ['What you listen to', 'Most played artists'],
+  ),
+  Screen(
+    'statistics-empty',
+    open: (tester, mode) => _statistics(tester, mode, plays: false),
+    expects: const ['Nothing counted yet'],
+  ),
+  Screen(
+    'story',
+    open: (tester, mode) async {
+      final harness = await _statistics(tester, mode);
+      await _tap(tester, find.byTooltip('See it as a story'));
+      return harness;
+    },
+    expects: const ['Your listening, so far'],
+  ),
+  Screen(
+    'autofill',
+    open: (tester, mode) async {
+      final harness = await _app(
+        tester,
+        _harness(mode),
+        before: (harness) async => harness
+            .read(musicBrowseControllerProvider.notifier)
+            .show(MusicView.albums),
+      );
+      // A record's own menu, not the one beside the views, which offers a
+      // batch over everything the area lists.
+      await _tap(
+        tester,
+        find
+            .descendant(
+              of: find.byType(ListTile),
+              matching: find.byTooltip('More actions'),
+            )
+            .first,
+      );
+      await _tap(tester, find.widgetWithText(MenuItemButton, 'Autofill tags…'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Find'));
+      return harness;
+    },
+    expects: const ['Write '],
+  ),
+  Screen(
+    'batch-autofill',
+    open: (tester, mode) async {
+      final harness = _harness(mode);
+      final lookup = Completer<void>();
+      harness.metadata.hold = lookup.future;
+      addTearDown(() async {
+        if (!lookup.isCompleted) lookup.complete();
+        await pumpEventQueue();
+      });
+      await _app(
+        tester,
+        harness,
+        before: (harness) async {
+          final batch = _library
+              .where((song) => song.artist != _playing.artist)
+              .toList();
+          await harness
+              .read(batchAutofillControllerProvider.notifier)
+              .start(planBatch(batch, _library), AutofillField.defaults);
+        },
+      );
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(BatchAutofillIndicator),
+          matching: find.byIcon(Icons.auto_fix_high_outlined),
+        ),
+      );
+      return harness;
+    },
+    expects: const ['Looking up'],
+  ),
+  const Screen('preferences', open: _preferences, expects: ['Appearance']),
+  Screen(
+    'restore',
+    open: (tester, mode) async {
+      final harness = await _preferences(tester, mode, restoring: _backup());
+      await _tap(tester, find.text('Restore from a backup…'));
+      return harness;
+    },
+    expects: const ['What to restore'],
+  ),
+  Screen(
+    'edit-tags',
+    open: (tester, mode) async {
+      final harness = await _inRecord(tester, mode);
+      await _tap(tester, find.byTooltip('Actions for this track').first);
+      await _tap(tester, find.widgetWithText(MenuItemButton, 'Edit tags…'));
+      return harness;
+    },
+    expects: const ['Edit tags'],
+  ),
+  Screen(
+    'edit-many-tags',
+    open: (tester, mode) async {
+      final harness = await _threePicked(tester, mode);
+      await _tapEither(tester, [
+        find.byTooltip('Edit tags…'),
+        find.widgetWithText(FilledButton, 'Edit tags…'),
+      ]);
+      return harness;
+    },
+    expects: const ['3 songs'],
+  ),
+  Screen(
+    'about-exports',
+    open: (tester, mode) async {
+      final harness = await _preferences(tester, mode);
+      await _tap(tester, find.text('About these exports'));
+      return harness;
+    },
+    expects: const ['About these exports'],
+    // The table's ✓ is not in Roboto.
+    platform: TargetPlatform.linux,
+  ),
+  Screen(
+    'confirm',
+    open: (tester, mode) async {
+      final harness = await _at(tester, mode, ShellDestination.folders);
+      await _tap(tester, find.byTooltip('Remove this folder').first);
+      return harness;
+    },
+    expects: const ['Remove this folder?'],
+  ),
+  Screen(
+    'playlist-name',
+    open: (tester, mode) async {
+      final harness = await _at(tester, mode, ShellDestination.playlists);
+      await _tap(tester, find.text('New playlist').first);
+      return harness;
+    },
+    expects: const ['Create'],
+  ),
+  Screen(
+    'add-to-playlist',
+    open: (tester, mode) async {
+      final harness = await _threePicked(tester, mode);
+      await _tap(tester, find.byTooltip('Add to playlist…').first);
+      return harness;
+    },
+    expects: const ['Add to playlist', 'Road trip'],
+  ),
+  const Screen(
+    'update',
+    open: _updateOffered,
+    expects: ['Orpheus 9.9.9 is available'],
+  ),
+  Screen(
+    'update-command',
+    open: (tester, mode) async {
+      final harness = await _updateOffered(
+        tester,
+        mode,
+        installer: ScriptedUpdateInstaller(
+          outcome: const UpdateNeedsCommand(
+            'sh ~/Downloads/orpheus-installer-9.9.9.sh',
+          ),
+        ),
+      );
+      await _tap(tester, find.text('Update now'));
+      return harness;
+    },
+    expects: const ['Almost there', 'orpheus-installer-9.9.9.sh'],
+  ),
+];
+
+/// Pumps [screen] in the theme [mode], stored in the preferences as the
+/// owner stores it.
+Future<void> openScreen(
+  WidgetTester tester,
+  Screen screen,
+  ThemeMode mode,
+) async {
+  final harness = await screen.open(tester, mode);
+  if (harness.read(themeModeProvider) != mode) {
+    throw StateError('The theme preference $mode did not apply.');
+  }
+  await _settle(tester);
+}
+
+/// The texts of [screen]'s `expects` that are nowhere in the tree now. Call
+/// it before the shot.
+List<String> missingExpectations(Screen screen) => <String>[
+  for (final text in screen.expects)
+    if (find.textContaining(text, findRichText: true).evaluate().isEmpty) text,
+];
+
+/// Of [missing], the texts that are not further down the screen either: each
+/// vertical scrollable is scrolled until the text is built and in view, or to
+/// its end. Call it after the shot: it moves the screen.
+Future<List<String>> stillMissing(
+  WidgetTester tester,
+  List<String> missing,
+) async {
+  final absent = <String>[];
+  for (final text in missing) {
+    final target = find.textContaining(text, findRichText: true);
+    final scrollables = find
+        .byType(Scrollable)
+        .evaluate()
+        .where(
+          (element) =>
+              axisDirectionToAxis(
+                (element.widget as Scrollable).axisDirection,
+              ) ==
+              Axis.vertical,
+        )
+        .toList();
+    for (final scrollable in scrollables) {
+      if (target.evaluate().isNotEmpty) break;
+      try {
+        await tester.scrollUntilVisible(
+          target,
+          200,
+          scrollable: find.byElementPredicate(
+            (element) => identical(element, scrollable),
+          ),
+          maxScrolls: 40,
+        );
+      } on Object {
+        // Not in this one, or it cannot scroll: the next one is tried.
+      }
+    }
+    if (target.evaluate().isEmpty) absent.add(text);
+  }
+  return absent;
+}
