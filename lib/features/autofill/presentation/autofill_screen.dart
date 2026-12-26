@@ -361,20 +361,12 @@ class AutofillRefusal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colours = BifrostColors.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(top: BifrostSpace.s8),
       child: Row(
         children: [
-          Expanded(
-            child: IconBesideText(
-              text: l10n.autofillAccessRefused,
-              icon: Icons.error_outline,
-              colour: colours.error,
-              style: TextStyle(color: colours.error),
-            ),
-          ),
+          Expanded(child: IconBesideText.error(l10n.autofillAccessRefused)),
           if (decision == LibraryAccessDecision.deniedPermanently)
             TextButton(
               onPressed: () => unawaited(

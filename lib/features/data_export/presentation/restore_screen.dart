@@ -299,14 +299,10 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         if (overview != null) _overview(l10n, overview),
         if (state.scanFailed) ...[
           const SizedBox(height: BifrostSpace.s16),
-          IconBesideText(
-            text: l10n.restoreScanFailed,
-            icon: Icons.error_outline,
-            colour: BifrostColors.of(context).error,
+          IconBesideText.error(
+            l10n.restoreScanFailed,
+            style: theme.textTheme.bodySmall,
             iconSize: BifrostSpace.s16,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: BifrostColors.of(context).error,
-            ),
           ),
         ],
         for (final part in RestorePart.values) ...[
@@ -498,14 +494,12 @@ class _PartSection extends ConsumerWidget {
           if (unreadableHere)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: IconBesideText(
-                text: part == RestorePart.playlists
+              child: IconBesideText.error(
+                part == RestorePart.playlists
                     ? l10n.restoreUnreadablePlaylists
                     : l10n.restoreUnreadableHistory,
-                icon: Icons.error_outline,
-                colour: BifrostColors.of(context).error,
+                style: theme.textTheme.bodySmall,
                 iconSize: BifrostSpace.s16,
-                style: warning,
               ),
             )
           else if (choice == RestoreChoice.replace)

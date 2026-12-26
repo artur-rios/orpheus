@@ -218,12 +218,7 @@ class _Progress extends StatelessWidget {
         _Counts(state: state),
         if (state.stage == BatchStage.paused) ...[
           const SizedBox(height: BifrostSpace.s16),
-          IconBesideText(
-            text: l10n.autofillBatchPaused,
-            icon: Icons.error_outline,
-            colour: BifrostColors.of(context).error,
-            style: TextStyle(color: BifrostColors.of(context).error),
-          ),
+          IconBesideText.error(l10n.autofillBatchPaused),
         ],
       ],
     );

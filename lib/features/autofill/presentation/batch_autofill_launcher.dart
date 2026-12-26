@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -111,15 +112,12 @@ void _refuse(
 ) {
   final l10n = AppLocalizations.of(context);
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(l10n.autofillAccessRefused),
-      action: refusal == LibraryAccessDecision.deniedPermanently
-          ? SnackBarAction(
-              label: l10n.autofillOpenSettings,
-              onPressed: () => unawaited(access.openSettings()),
-            )
-          : null,
-    ),
+  final forGood = refusal == LibraryAccessDecision.deniedPermanently;
+  BifrostToast.show(
+    context,
+    l10n.autofillAccessRefused,
+    tone: BifrostTone.error,
+    actionLabel: forGood ? l10n.autofillOpenSettings : null,
+    onAction: forGood ? () => unawaited(access.openSettings()) : null,
   );
 }

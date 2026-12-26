@@ -181,17 +181,12 @@ class _UpdateDialog extends ConsumerWidget {
             ],
             UpdateStage.handedOff => [Text(l10n.updateHandedOff)],
             UpdateStage.failed => [
-              IconBesideText(
-                text: switch (state.failure) {
-                  UpdateFailure.noPackage => l10n.updateFailedNoPackage,
-                  UpdateFailure.checksumMismatch => l10n.updateFailedChecksum,
-                  UpdateFailure.launchFailed => l10n.updateFailedLaunch,
-                  _ => l10n.updateFailedDownload,
-                },
-                icon: Icons.error_outline,
-                colour: BifrostColors.of(context).error,
-                style: TextStyle(color: BifrostColors.of(context).error),
-              ),
+              IconBesideText.error(switch (state.failure) {
+                UpdateFailure.noPackage => l10n.updateFailedNoPackage,
+                UpdateFailure.checksumMismatch => l10n.updateFailedChecksum,
+                UpdateFailure.launchFailed => l10n.updateFailedLaunch,
+                _ => l10n.updateFailedDownload,
+              }),
             ],
             _ => [
               if (current != null) Text(l10n.updateCurrentVersion('$current')),

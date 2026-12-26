@@ -84,4 +84,34 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'GivenThePlaylistNameHalfTyped_WhenTheWindowWidensFrom360To1280'
+    '_ThenTheTextAndTheFocusAreKept',
+    (tester) async {
+      const narrow = Size(360, 760);
+      const wide = Size(1280, 820);
+      await open(tester, window: narrow);
+      expectFullScreenForm(tester, narrow);
+      await tester.enterText(find.byType(TextField), 'Road tr');
+      await tester.pumpAndSettle();
+      final before = tester.state(find.byType(PlaylistNameDialog));
+
+      tester.view.physicalSize = wide;
+      await tester.pumpAndSettle();
+
+      // The same form, not a new one that happens to look alike. (Its shape
+      // is chosen when it opens: Bifrost keeps the window class it opened
+      // in for as long as it is open.)
+      expect(tester.state(find.byType(PlaylistNameDialog)), same(before));
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.controller.text, 'Road tr');
+      expect(field.focusNode.hasFocus, isTrue);
+      // And typing carries on where it was.
+      tester.testTextInput.enterText('Road trip');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(answers, ['Road trip']);
+    },
+  );
 }

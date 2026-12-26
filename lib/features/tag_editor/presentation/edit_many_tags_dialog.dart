@@ -23,9 +23,10 @@ import 'tag_edit_messages.dart';
 ///
 /// Laid out as [EditTagsDialog] is, by Bifrost's dialog layout: a dialog on a
 /// wide window, a full-screen form on a phone. It must not close while it
-/// writes, so it is opened with `barrierDismissible: false`. Title and track number are left out: one value for
-/// every track would almost always be wrong. Pops the number of files written
-/// once a save is over, and `null` when the owner left before saving.
+/// writes, so it is opened with `barrierDismissible: false`. Title and track
+/// number are left out: one value for every track would almost always be
+/// wrong. Pops the number of files written once a save is over, and `null`
+/// when the owner left before saving.
 class EditManyTagsDialog extends ConsumerStatefulWidget {
   /// Creates the form.
   const EditManyTagsDialog({
@@ -237,8 +238,6 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
       ],
     );
 
-    final error = BifrostColors.of(context).error;
-
     // A song that was not written says why beside the error's icon.
     Widget song(MusicEntry entry, String why, {bool failed = false}) =>
         ListTile(
@@ -246,13 +245,7 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
           contentPadding: EdgeInsets.zero,
           title: Text(musicTitleOf(entry, l10n)),
           subtitle: failed
-              ? IconBesideText(
-                  text: why,
-                  icon: Icons.error_outline,
-                  colour: error,
-                  iconSize: BifrostSpace.s16,
-                  style: TextStyle(color: error),
-                )
+              ? IconBesideText.error(why, iconSize: BifrostSpace.s16)
               : Text(why),
         );
 
@@ -405,12 +398,7 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
                 ],
               ),
               if (_coverNotImage)
-                IconBesideText(
-                  text: l10n.tagEditCoverNotImage,
-                  icon: Icons.error_outline,
-                  colour: BifrostColors.of(context).error,
-                  style: TextStyle(color: BifrostColors.of(context).error),
-                ),
+                IconBesideText.error(l10n.tagEditCoverNotImage),
             ],
           ),
         ),

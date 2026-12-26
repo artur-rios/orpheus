@@ -201,8 +201,6 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
       ],
     );
 
-    final error = BifrostColors.of(context).error;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -230,12 +228,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
         ],
         if (state.outcome case final outcome?) ...[
           gap,
-          IconBesideText(
-            text: writeOutcomeMessage(l10n, outcome),
-            icon: Icons.error_outline,
-            colour: error,
-            style: TextStyle(color: error),
-          ),
+          IconBesideText.error(writeOutcomeMessage(l10n, outcome)),
         ],
       ],
     );
@@ -301,12 +294,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                 ],
               ),
               if (_coverNotImage)
-                IconBesideText(
-                  text: l10n.tagEditCoverNotImage,
-                  icon: Icons.error_outline,
-                  colour: BifrostColors.of(context).error,
-                  style: TextStyle(color: BifrostColors.of(context).error),
-                ),
+                IconBesideText.error(l10n.tagEditCoverNotImage),
             ],
           ),
         ),

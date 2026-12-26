@@ -232,7 +232,6 @@ class PreferencesDialog extends ConsumerWidget {
   }
 }
 
-/// A heading over a group of preferences.
 /// What a dropdown shows for each of [items] once chosen: the item itself,
 /// on one line that ends in an ellipsis where the field is too narrow. The
 /// open menu still shows the items as they are.
@@ -246,6 +245,7 @@ List<Widget> _shownCutShort<T>(List<DropdownMenuItem<T>> items) => [
     ),
 ];
 
+/// A heading over a group of preferences.
 class _Heading extends StatelessWidget {
   const _Heading({required this.text});
 

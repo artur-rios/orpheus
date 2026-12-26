@@ -893,6 +893,22 @@ final List<Screen> screens = <Screen>[
     expects: const ['Nothing in the library matches “xylophone”.'],
   ),
   Screen(
+    'search-sheet',
+    // A phone opens the search in a sheet from the bar's button, its field
+    // focused; a wider window has the field in the bar, where the same tap
+    // focuses it.
+    open: (tester, mode) async {
+      final harness = await _app(tester, _harness(mode));
+      await _tapEither(tester, [
+        find.byTooltip('Search the library'),
+        find.widgetWithIcon(TextField, Icons.search),
+      ]);
+      return harness;
+    },
+    expects: const ['Search the library'],
+    checks: _searchFieldFocused,
+  ),
+  Screen(
     'genres',
     open: (tester, mode) => _at(tester, mode, ShellDestination.genres),
     expects: const ['Electronic', 'Classical'],
@@ -1254,6 +1270,16 @@ final List<Screen> screens = <Screen>[
     },
     expects: const ['Almost there', 'orpheus-installer-9.9.9.sh'],
   ),
+];
+
+/// A check that a field has the focus, as the tap that opened the search
+/// leaves it.
+List<String> _searchFieldFocused(WidgetTester tester) => [
+  if (!find
+      .byType(EditableText)
+      .evaluate()
+      .any((element) => (element.widget as EditableText).focusNode.hasFocus))
+    'Expected the search field to have the focus.',
 ];
 
 /// A check that [plan]'s badge, wherever the bar draws one, ends before the

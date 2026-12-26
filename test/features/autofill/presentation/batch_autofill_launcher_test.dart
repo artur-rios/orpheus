@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -274,6 +275,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(access.openedSettings, isTrue);
+    },
+  );
+
+  testWidgets(
+    'GivenWriteAccessRefused_WhenConfirmed_ThenTheRefusalIsAToastInTheErrorTone',
+    (tester) async {
+      final library = [...albumOf('Alpha'), ...albumOf('Beta')];
+      final access = FakeLibraryAccess()
+        ..writeDecision = LibraryAccessDecision.denied;
+      final harness = batchHarness(library, access: access);
+
+      await open(tester, harness, library);
+      await answer(tester);
+
+      final toast = find.byType(SnackBar);
+      expect(toast, findsOneWidget);
+      // Bifrost's toast: floating, with the tone's icon before the words.
+      expect(
+        tester.widget<SnackBar>(toast).behavior,
+        SnackBarBehavior.floating,
+      );
+      expect(
+        find.descendant(
+          of: toast,
+          matching: find.byIcon(BifrostTone.error.icon),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

@@ -655,6 +655,50 @@ void main() {
     },
   );
 
+  testWidgets(
+    'GivenAPhone_WhenTheSearchButtonIsTapped'
+    '_ThenASheetOpensWithTheFieldFocusedAndTypingSearches',
+    (tester) async {
+      final harness = Harness(library: library);
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: phoneWindow,
+      );
+      // A phone's bar has a button, not a field.
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.tap(find.byTooltip('Search the library'));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byType(BottomSheet);
+      expect(sheet, findsOneWidget);
+      final field = find.descendant(
+        of: sheet,
+        matching: find.byType(EditableText),
+      );
+      expect(field, findsOneWidget);
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+
+      // Typed into the focused field, without a tap to put the caret there.
+      tester.testTextInput.enterText('airbag');
+      await tester.pumpAndSettle();
+
+      expect(harness.read(searchTermProvider), 'airbag');
+      expect(find.byType(SearchResultsView), findsOneWidget);
+
+      // Back closes the sheet and keeps the term: the results stay, and the
+      // bar's button says a search is active.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(harness.read(searchTermProvider), 'airbag');
+      expect(find.byType(SearchResultsView), findsOneWidget);
+      expect(find.byIcon(Icons.search_off), findsOneWidget);
+    },
+  );
+
   for (final window in [phoneWindow, defaultWindow]) {
     testWidgets(
       'GivenTheShell_WhenThePlayerOpensOverIt_ThenNoKeyIsUsedTwice${window.width.round()}',

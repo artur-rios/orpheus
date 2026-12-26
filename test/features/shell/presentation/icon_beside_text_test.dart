@@ -77,4 +77,78 @@ void main() {
       },
     );
   }
+
+  /// A failure's [line] in [theme], 240 wide.
+  Future<void> pumpLine(
+    WidgetTester tester,
+    IconBesideText line, {
+    required ThemeData theme,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(body: SizedBox(width: 240, child: line)),
+      ),
+    );
+  }
+
+  for (final (name, theme) in [
+    ('Light', AppTheme.light),
+    ('Dark', AppTheme.dark),
+  ]) {
+    testWidgets(
+      'GivenAFailureIn${name}_WhenItsLineIsDrawn'
+      '_ThenTheErrorIconAndTheWordsAreInTheThemesErrorColour',
+      (tester) async {
+        await pumpLine(
+          tester,
+          const IconBesideText.error('It could not be written'),
+          theme: theme,
+        );
+
+        final error = theme.extension<BifrostColors>()!.error;
+        final icon = tester.widget<Icon>(find.byIcon(Icons.error_outline));
+        expect(icon.color, error);
+        expect(icon.size, BifrostSpace.s20);
+        expect(
+          tester.widget<Text>(find.text('It could not be written')).style,
+          TextStyle(color: error),
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAFailureWithAStyleAndASize_WhenItsLineIsDrawn'
+    '_ThenTheWordsKeepTheStyleInTheErrorColourBesideTheIconAtThatSize',
+    (tester) async {
+      final small = AppTheme.light.textTheme.bodySmall!;
+      await pumpLine(
+        tester,
+        IconBesideText.error(
+          'It could not be read',
+          style: small,
+          iconSize: BifrostSpace.s16,
+        ),
+        theme: AppTheme.light,
+      );
+
+      final error = AppTheme.light.extension<BifrostColors>()!.error;
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.error_outline)).size,
+        BifrostSpace.s16,
+      );
+      expect(
+        tester.widget<Text>(find.text('It could not be read')).style,
+        small.copyWith(color: error),
+      );
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.error_outline),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsWidgets,
+      );
+    },
+  );
 }

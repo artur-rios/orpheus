@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,12 +45,7 @@ class TagEditAccessRefusal extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconBesideText(
-          text: l10n.autofillAccessRefused,
-          icon: Icons.error_outline,
-          colour: BifrostColors.of(context).error,
-          style: TextStyle(color: BifrostColors.of(context).error),
-        ),
+        IconBesideText.error(l10n.autofillAccessRefused),
         if (refusal == LibraryAccessDecision.deniedPermanently)
           Align(
             alignment: Alignment.centerLeft,

@@ -90,13 +90,9 @@ class LibraryFoldersView extends ConsumerWidget {
           for (final folder in report.unreachableFolders)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: IconBesideText(
-                text: l10n.scanUnreachable(folder),
-                icon: Icons.error_outline,
-                colour: colours.error,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colours.error,
-                ),
+              child: IconBesideText.error(
+                l10n.scanUnreachable(folder),
+                style: theme.textTheme.bodySmall,
                 iconSize: BifrostSpace.s16,
               ),
             ),
