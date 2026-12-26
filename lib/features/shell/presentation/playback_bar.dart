@@ -256,8 +256,11 @@ class _ResumePrompt extends ConsumerWidget {
       children: [
         const SizedBox(width: BifrostSpace.s16),
         Expanded(
+          // Two lines, which the bar has the height for: the time is what
+          // the owner decides on, and one line on a phone cut it off.
           child: Text(
             l10n.audioResumePrompt(formatPlaybackPosition(at)),
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ),

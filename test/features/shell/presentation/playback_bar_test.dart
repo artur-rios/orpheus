@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -151,6 +152,76 @@ void main() {
       expect(find.text('Start over'), findsOneWidget);
     },
   );
+
+  // The time is what the owner decides on, so the question takes a second
+  // line rather than being cut, at the normal text size and at the largest
+  // the bar draws, and the two lines stay inside the bar's height.
+  //
+  // In the test font the two buttons beside it are about one and a half times
+  // as wide as in the app's (Geist): "Start over" and "Continue" alone are
+  // 358 px at the normal size, so at 360 the row has no room for the
+  // question at all. Each window below leaves the question room for two
+  // lines and not for one, as Geist leaves the English question at 360 (91
+  // px, "Continue from" / "02:00?"); the capture at 360 shows that one.
+  for (final (locale, question, scale, width) in const [
+    (Locale('en'), 'Continue from 02:00?', 1.0, 590.0),
+    (Locale('en'), 'Continue from 02:00?', PlaybackBar.maxTextScale, 840.0),
+    (Locale('pt', 'BR'), 'Continuar de 02:00?', 1.0, 700.0),
+    (
+      Locale('pt', 'BR'),
+      'Continuar de 02:00?',
+      PlaybackBar.maxTextScale,
+      1000.0,
+    ),
+  ]) {
+    testWidgets('GivenAQuestionWiderThanItsRoom_WhenTheBarAsks_ThenItTakesTwoLinesWholeInsideTheBar'
+        ' ($locale, text scale $scale, ${width.round()} px)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = Harness(library: library);
+      await harness.library();
+      await harness
+          .read(playbackPositionsProvider)
+          .record(
+            PlaybackPosition(
+              path: library.first.file.path,
+              position: const Duration(minutes: 2),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+      await harness
+          .read(audioPlaybackControllerProvider.notifier)
+          .playTrack(library.first.file);
+
+      await tester.pumpHarness(
+        harness,
+        bar(),
+        window: Size(width, 740),
+        locale: locale,
+      );
+
+      expect(tester.takeException(), isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(question),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      // Two lines, and every line it takes inside its box, and the box
+      // inside the bar.
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+      )..layout(maxWidth: paragraph.size.width);
+      addTearDown(painter.dispose);
+      expect(painter.computeLineMetrics(), hasLength(2));
+      expect(painter.height, lessThanOrEqualTo(paragraph.size.height));
+      final drawn = tester.getRect(find.byType(PlaybackBar));
+      expect(drawn.height, PlaybackBar.height);
+      final box = tester.getRect(find.text(question));
+      expect(box.top, greaterThanOrEqualTo(drawn.top));
+      expect(box.bottom, lessThanOrEqualTo(drawn.bottom));
+    });
+  }
 
   testWidgets(
     'GivenAPhoneSizedWindow_WhenTheBarIsShown_ThenTheWholeTransportIsOnIt',
