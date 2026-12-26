@@ -7,6 +7,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- A new look, the one the other applications of the family share: white and soft grey grounds in the light theme
+  and near-black ones in the dark, text set in Geist, and a deep pink accent in the light theme that turns a lighter
+  pink in the dark. The player's sleeve sits flat, without a shadow, and the bars under it are drawn in the accent
+  alone. Nothing else changed: the library, the tags, playback, the preferences and what a backup holds work as they
+  did.
+- The destinations follow the window's width in three forms. On a phone they stay a bar across the bottom. From
+  600 px wide they are a rail down the side with each name under its icon, where the rail showed the icons alone up
+  to 1024 px; from 1024 px they are a sidebar with the names beside the icons and Orpheus' mark and name at its head,
+  which the first 1280 × 820 window shows. The navigation runs the window's full height, and the page's title sits
+  at the head of the page, beside the search and the actions.
+- The playback bar is a panel of its own across the bottom of the window, under the navigation and the page; on a
+  phone it sits above the bar of destinations, as before. Its controls and their order are the same.
+- On a phone, a question — removing a folder, deleting a playlist, starting an autofill — opens as a sheet from the
+  bottom with its answers stacked full width, and Preferences, *About these exports*, the update offer, a new
+  playlist's name and *Add to playlist* open full screen, as the tag editors and *Restore from a backup…* already
+  did. From 600 px they are dialogs in the middle of the window. Leaving one without choosing means what it did.
+  A question whose answer removes, deletes or stops something shows that answer in red.
+- While a form is writing — saving the tags of several songs, restoring a backup — its close button is shown
+  disabled until it has finished. A save that is refused says why, with *Open settings* where that is the way out,
+  just above the form's buttons, in view however far the form was scrolled.
+- A new icon: a pink lyre's arc holding sound bars, on a black tile, on Linux, Windows and Android. Android's themed
+  icons get a monochrome drawing of their own, and the playback notification's small icon is the same mark, in
+  place of the sound bars.
+- The listening story's cards, and the pictures saved from them, take their colours from the new accent, starting
+  from rose and turning card by card as before, and set their words in Geist.
+
+### Fixed
+
+- The player leaves room for its controls. On a 360 × 760 phone the transport buttons were cut off at the bottom of
+  the window, and in a 1440 × 900 window half of the volume slider was; the sleeve now takes what the words, the
+  bars and the controls leave.
+- On a phone, an artist's or a record's name in a list is no longer cut after a few letters (“Harb…”): the row gives
+  it two lines, broken at a space, and every row of the list keeps the same height.
+- On a phone, the tiles of the Albums grid fit their buttons: each tile's ⋮ menu was cut off at its edge.
+- While a batch autofill runs, its badge in the bar (“0/12”) no longer hangs over the Statistics button beside it.
+- At twice the text size on a phone, the theme's and the language's choices in Preferences no longer run past the
+  edge of the window: a choice too long for its field ends in an ellipsis, and the open list shows it whole.
+
 ## [1.8.3] - 2026-11-25
 
 ### Fixed
