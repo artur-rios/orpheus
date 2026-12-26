@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
@@ -12,6 +11,7 @@ import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_access.dart';
 import '../../library/domain/music_entry.dart';
 import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/autofill_controller.dart';
 import '../domain/autofill_field.dart';
 import '../domain/metadata_source.dart';
@@ -163,10 +163,7 @@ class _Waiting extends StatelessWidget {
       ShellStateScroll(child: BifrostLoadingState(label: text));
 }
 
-/// The lookup's failure, with the error's icon and a way to try again.
-///
-/// Drawn as the shell's failure state is: a sentence with no title, which
-/// Bifrost's error state would promote to a heading.
+/// The lookup's failure: the shell's failure state, in the lookup's words.
 class _Failed extends StatelessWidget {
   const _Failed({required this.failure, required this.onRetry});
 
@@ -177,92 +174,12 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return ShellStateScroll(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: BifrostSizes.formMax),
-        child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Not read out: the sentence under it says it.
-              ExcludeSemantics(
-                child: Icon(
-                  Icons.error_outline,
-                  color: BifrostColors.of(context).error,
-                ),
-              ),
-              const SizedBox(height: BifrostSpace.s12),
-              Text(
-                failure == MetadataSourceFailure.rateLimited
-                    ? l10n.autofillRateLimited
-                    : l10n.autofillUnreachable,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: BifrostSpace.s16),
-              FilledButton(
-                onPressed: onRetry,
-                child: Text(l10n.autofillTryAgain),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Words that say a state, with its icon before them in the state's colour,
-/// so the state is not told by colour alone.
-///
-/// The icon is centred on the words' first line, however the text is
-/// scaled, and is not read out: the words already say it.
-class AutofillNotice extends StatelessWidget {
-  /// Creates the notice: [text] in [style], after [icon] drawn in [colour]
-  /// at [iconSize].
-  const AutofillNotice({
-    required this.text,
-    required this.icon,
-    required this.colour,
-    this.style,
-    this.iconSize = BifrostSpace.s20,
-    super.key,
-  });
-
-  /// What it says.
-  final String text;
-
-  /// The words' style, merged over the ambient one.
-  final TextStyle? style;
-
-  /// The state's icon.
-  final IconData icon;
-
-  /// The state's colour, the icon's.
-  final Color colour;
-
-  /// How large the icon is beside words of [style].
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final drawn = DefaultTextStyle.of(context).style.merge(style);
-    final line =
-        MediaQuery.textScalerOf(context).scale(drawn.fontSize ?? iconSize) *
-        (drawn.height ?? 1);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExcludeSemantics(
-          child: SizedBox(
-            height: math.max(line, iconSize),
-            child: Icon(icon, size: iconSize, color: colour),
-          ),
-        ),
-        const SizedBox(width: BifrostSpace.s8),
-        Expanded(child: Text(text, style: style)),
-      ],
+    return ShellFailureView(
+      message: failure == MetadataSourceFailure.rateLimited
+          ? l10n.autofillRateLimited
+          : l10n.autofillUnreachable,
+      retryLabel: l10n.autofillTryAgain,
+      onRetry: onRetry,
     );
   }
 }
@@ -449,7 +366,7 @@ class AutofillRefusal extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: AutofillNotice(
+            child: IconBesideText(
               text: l10n.autofillAccessRefused,
               icon: Icons.error_outline,
               colour: colours.error,

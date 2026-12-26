@@ -85,10 +85,19 @@ class ShellLoadingView extends StatelessWidget {
 /// The app's own rather than Bifrost's error state: what it has to say is a
 /// sentence with no title, which Bifrost's state would have to promote to a
 /// heading. It is drawn from the same tokens, spaced as Bifrost's states
-/// are, and scrolls where it is taller than its room.
+/// are, and scrolls where it is taller than its room. Every view that failed
+/// as a whole uses it, a pushed page's as much as the shell's: a screen that
+/// says its own words passes them as [message], and its own label for the
+/// retry as [retryLabel].
 class ShellFailureView extends StatelessWidget {
-  /// Creates the failure state for [failure].
-  const ShellFailureView({required this.onRetry, this.failure, super.key});
+  /// Creates the failure state for [failure], or saying [message].
+  const ShellFailureView({
+    required this.onRetry,
+    this.failure,
+    this.message,
+    this.retryLabel,
+    super.key,
+  });
 
   /// What went wrong, when it was a typed failure.
   ///
@@ -97,6 +106,13 @@ class ShellFailureView extends StatelessWidget {
   /// message. Either way the owner gets a sentence and a retry, never a stack
   /// trace.
   final Failure? failure;
+
+  /// What it says, where the screen says it in its own words rather than
+  /// by [failure]'s family.
+  final String? message;
+
+  /// The retry's label, where the screen has its own; "Retry" otherwise.
+  final String? retryLabel;
 
   /// Runs the operation again.
   final VoidCallback onRetry;
@@ -122,7 +138,9 @@ class ShellFailureView extends StatelessWidget {
               ),
               const SizedBox(height: BifrostSpace.s12),
               Text(
-                failure?.localizedMessage(l10n) ?? l10n.failureUnexpected,
+                message ??
+                    failure?.localizedMessage(l10n) ??
+                    l10n.failureUnexpected,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
@@ -133,7 +151,7 @@ class ShellFailureView extends StatelessWidget {
                 autofocus: true,
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: Text(l10n.retry),
+                label: Text(retryLabel ?? l10n.retry),
               ),
             ],
           ),

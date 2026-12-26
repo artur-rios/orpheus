@@ -10,6 +10,7 @@ import '../../../core/failures/failure.dart';
 import '../../../core/failures/failure_messages.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../../shell/presentation/page_end.dart';
 import '../data/default_music_folders.dart';
 
@@ -89,8 +90,10 @@ class LibraryFoldersView extends ConsumerWidget {
           for (final folder in report.unreachableFolders)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: _FailureLine(
+              child: IconBesideText(
                 text: l10n.scanUnreachable(folder),
+                icon: Icons.error_outline,
+                colour: colours.error,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colours.error,
                 ),
@@ -236,8 +239,10 @@ class _ScanFailure extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _FailureLine(
+            IconBesideText(
               text: failure.localizedMessage(l10n),
+              icon: Icons.error_outline,
+              colour: BifrostColors.of(context).error,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
@@ -430,51 +435,6 @@ class _Unreadable extends StatelessWidget {
               child: SelectableText(path, style: theme.textTheme.bodySmall),
             ),
           ),
-      ],
-    );
-  }
-}
-
-/// Words that report a failure, with the error icon before them: a failure
-/// is never told by colour alone.
-///
-/// The icon is centred on the words' first line, however the text is
-/// scaled, and is not read out: the words already say it.
-class _FailureLine extends StatelessWidget {
-  const _FailureLine({
-    required this.text,
-    required this.style,
-    required this.iconSize,
-  });
-
-  final String text;
-  final TextStyle? style;
-
-  /// How large the icon is beside words of [style].
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final drawn = DefaultTextStyle.of(context).style.merge(style);
-    final fontSize = drawn.fontSize ?? iconSize;
-    final line =
-        MediaQuery.textScalerOf(context).scale(fontSize) * (drawn.height ?? 1);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExcludeSemantics(
-          child: SizedBox(
-            height: line < iconSize ? iconSize : line,
-            child: Icon(
-              Icons.error_outline,
-              size: iconSize,
-              color: BifrostColors.of(context).error,
-            ),
-          ),
-        ),
-        const SizedBox(width: BifrostSpace.s8),
-        Expanded(child: Text(text, style: style)),
       ],
     );
   }

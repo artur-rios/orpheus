@@ -9,6 +9,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../library/domain/music_entry.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/autofill_controller.dart';
 import '../application/batch_autofill_controller.dart';
 import '../domain/batch_plan.dart';
@@ -215,7 +216,7 @@ class _Progress extends StatelessWidget {
         _Counts(state: state),
         if (state.stage == BatchStage.paused) ...[
           const SizedBox(height: BifrostSpace.s16),
-          AutofillNotice(
+          IconBesideText(
             text: l10n.autofillBatchPaused,
             icon: Icons.error_outline,
             colour: BifrostColors.of(context).error,
@@ -438,7 +439,7 @@ class _NeedYouRow extends StatelessWidget {
           // Why it waits for the owner, after the warning's icon: the
           // section says it needs them, and the row carries it too.
           if (doubt != null)
-            AutofillNotice(
+            IconBesideText(
               text: doubtReasonName(doubt, l10n),
               style: muted,
               icon: Icons.warning_amber,

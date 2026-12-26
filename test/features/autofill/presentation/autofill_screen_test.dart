@@ -21,6 +21,7 @@ import 'package:orpheus/features/library/domain/music_catalog.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
 import 'package:orpheus/features/library/domain/music_grouping.dart';
 import 'package:orpheus/features/library/domain/track_metadata.dart';
+import 'package:orpheus/features/shell/presentation/async_state_view.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
@@ -274,6 +275,24 @@ void main() {
         findsWidgets,
       );
       expect(find.text('MusicBrainz could not be reached.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenMusicBrainzCannotBeReached_WhenTheAutofillPageIsDrawn_ThenItIsTheShellsFailureStateWithItsRetryFocused',
+    (tester) async {
+      final harness = harnessFor();
+      harness.metadata.failure = MetadataSourceFailure.unreachable;
+
+      await openScreen(tester, harness, {AutofillField.artist});
+
+      final view = tester.widget<ShellFailureView>(
+        find.byType(ShellFailureView),
+      );
+      expect(view.message, 'MusicBrainz could not be reached.');
+      // The page's primary action, reached without a pointer, as every
+      // failure state's retry is.
+      expect(Focus.of(tester.element(find.text('Try again'))).hasFocus, isTrue);
     },
   );
 
