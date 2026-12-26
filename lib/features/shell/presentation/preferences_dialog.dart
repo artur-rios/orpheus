@@ -33,6 +33,17 @@ class PreferencesDialog extends ConsumerWidget {
     final preferences = ref.watch(preferencesControllerProvider);
     final controller = ref.read(preferencesControllerProvider.notifier);
 
+    final themes = [
+      DropdownMenuItem(value: ThemeMode.system, child: Text(l10n.themeSystem)),
+      DropdownMenuItem(value: ThemeMode.light, child: Text(l10n.themeLight)),
+      DropdownMenuItem(value: ThemeMode.dark, child: Text(l10n.themeDark)),
+    ];
+    final languages = [
+      DropdownMenuItem(value: '', child: Text(l10n.languageSystem)),
+      DropdownMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
+      DropdownMenuItem(value: 'pt-BR', child: Text(l10n.languagePortuguese)),
+    ];
+
     // The body scrolls, and its one action stays put below it.
     return BifrostDialogLayout(
       title: l10n.settingsTitle,
@@ -43,21 +54,12 @@ class PreferencesDialog extends ConsumerWidget {
           _Heading(text: l10n.settingsAppearance),
           DropdownButtonFormField<ThemeMode>(
             initialValue: preferences.themeMode,
+            // Expanded, its shown choice cut short with an ellipsis: at a
+            // large text size "Follow the system" is wider than a phone.
+            isExpanded: true,
+            selectedItemBuilder: (_) => _shownCutShort(themes),
             decoration: InputDecoration(labelText: l10n.settingsTheme),
-            items: [
-              DropdownMenuItem(
-                value: ThemeMode.system,
-                child: Text(l10n.themeSystem),
-              ),
-              DropdownMenuItem(
-                value: ThemeMode.light,
-                child: Text(l10n.themeLight),
-              ),
-              DropdownMenuItem(
-                value: ThemeMode.dark,
-                child: Text(l10n.themeDark),
-              ),
-            ],
+            items: themes,
             onChanged: (mode) =>
                 mode == null ? null : unawaited(controller.setThemeMode(mode)),
           ),
@@ -68,15 +70,11 @@ class PreferencesDialog extends ConsumerWidget {
             // languages are keyed by their tag and the empty string is
             // "follow the system".
             initialValue: preferences.locale?.toLanguageTag() ?? '',
+            // As the theme's: expanded, its shown choice cut short.
+            isExpanded: true,
+            selectedItemBuilder: (_) => _shownCutShort(languages),
             decoration: InputDecoration(labelText: l10n.settingsLanguage),
-            items: [
-              DropdownMenuItem(value: '', child: Text(l10n.languageSystem)),
-              DropdownMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
-              DropdownMenuItem(
-                value: 'pt-BR',
-                child: Text(l10n.languagePortuguese),
-              ),
-            ],
+            items: languages,
             onChanged: (tag) => unawaited(
               controller.setLocale(switch (tag) {
                 'en' => const Locale('en'),
@@ -235,6 +233,19 @@ class PreferencesDialog extends ConsumerWidget {
 }
 
 /// A heading over a group of preferences.
+/// What a dropdown shows for each of [items] once chosen: the item itself,
+/// on one line that ends in an ellipsis where the field is too narrow. The
+/// open menu still shows the items as they are.
+List<Widget> _shownCutShort<T>(List<DropdownMenuItem<T>> items) => [
+  for (final item in items)
+    DefaultTextStyle.merge(
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      child: item.child,
+    ),
+];
+
 class _Heading extends StatelessWidget {
   const _Heading({required this.text});
 

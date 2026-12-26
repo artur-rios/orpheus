@@ -122,11 +122,16 @@ void main() {
   );
 
   group('the form', () {
-    Future<void> openIn(WidgetTester tester, Size window) async {
+    Future<void> openIn(
+      WidgetTester tester,
+      Size window, {
+      Locale locale = const Locale('en'),
+    }) async {
       await tester.pumpHarness(
         Harness(),
         const _OpenPreferences(),
         window: window,
+        locale: locale,
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -160,28 +165,40 @@ void main() {
       },
     );
 
-    testWidgets(
-      'GivenAPhoneAtTwiceTheTextSize_WhenPreferencesOpen_ThenEverySectionIsReachedByScrolling',
-      (tester) async {
-        // The theme's and the language's dropdowns are not expanded, and in
-        // the test font (every glyph a square em) "Follow the system" at
-        // twice the size is wider than a 360 px field: their row overflows.
-        // That is theirs, left as it is (the theme's choice is not touched
-        // here); anything else that overflows still fails the test.
-        final reported = FlutterError.onError;
-        final dropdowns = <FlutterErrorDetails>[];
-        FlutterError.onError = (details) {
-          final text = details.toString();
-          if (text.contains('overflowed') && text.contains('dropdown.dart')) {
-            dropdowns.add(details);
-          } else {
-            reported?.call(details);
-          }
-        };
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        try {
+    // At twice the text size on a small phone every section is reached by
+    // scrolling and nothing overflows: not even the theme's and the
+    // language's dropdowns, whose choices ("Follow the system" in the test
+    // font, every glyph a square em) are wider than the field and end in an
+    // ellipsis.
+    for (final (language, locale, sections, done) in [
+      (
+        'English',
+        const Locale('en'),
+        ['Appearance', 'Playback', 'Lyrics', 'Updates', 'Volume', 'Your data'],
+        'Done',
+      ),
+      (
+        'Portuguese',
+        const Locale('pt', 'BR'),
+        [
+          'Aparência',
+          'Reprodução',
+          'Letras',
+          'Atualizações',
+          'Volume',
+          'Seus dados',
+        ],
+        'Concluído',
+      ),
+    ]) {
+      testWidgets(
+        'GivenAPhoneAtTwiceTheTextSizeIn${language}_WhenPreferencesOpen_ThenEverySectionIsReachedAndNothingOverflows',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           const small = Size(360, 640);
-          await openIn(tester, small);
+          await openIn(tester, small, locale: locale);
+          expect(tester.takeException(), isNull);
 
           final body = find
               .descendant(
@@ -189,14 +206,7 @@ void main() {
                 matching: find.byType(Scrollable),
               )
               .first;
-          for (final section in [
-            'Appearance',
-            'Playback',
-            'Lyrics',
-            'Updates',
-            'Volume',
-            'Your data',
-          ]) {
+          for (final section in sections) {
             await tester.scrollUntilVisible(
               find.text(section),
               100,
@@ -209,18 +219,16 @@ void main() {
               lessThanOrEqualTo(small.height),
               reason: section,
             );
+            expect(tester.takeException(), isNull, reason: section);
           }
           // Done is pinned in the window, whatever was scrolled.
-          final done = tester.getRect(
-            find.widgetWithText(FilledButton, 'Done'),
+          final pinned = tester.getRect(
+            find.widgetWithText(FilledButton, done),
           );
-          expect(done.bottom, lessThanOrEqualTo(small.height));
-        } finally {
-          FlutterError.onError = reported;
-          tester.platformDispatcher.clearTextScaleFactorTestValue();
-        }
-      },
-    );
+          expect(pinned.bottom, lessThanOrEqualTo(small.height));
+        },
+      );
+    }
 
     // About these exports opens over the preferences: on a phone a form over
     // a form. Each way out closes the top one only.
