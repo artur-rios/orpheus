@@ -318,6 +318,35 @@ void main() {
   );
 
   testWidgets(
+    'GivenTheTagEditorOnAPhoneWithAFieldFocused_WhenASaveIsRefused_ThenTheFieldKeepsItsTextAndFocus',
+    (tester) async {
+      const phone = Size(360, 760);
+      final harness = harnessFor();
+      harness.access.writeDecision = LibraryAccessDecision.deniedPermanently;
+      await open(tester, harness, window: phone);
+      final editable = find.descendant(
+        of: field(AutofillField.title),
+        matching: find.byType(EditableText),
+      );
+
+      await tester.enterText(field(AutofillField.title), 'Airbag (Live)');
+      await tester.pump();
+      final before = tester.state<EditableTextState>(editable);
+      expect(before.widget.focusNode.hasFocus, isTrue);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      // The refusal is the form's notice, above its actions.
+      expect(find.textContaining('needs permission'), findsOneWidget);
+      expect(find.text('Open settings'), findsOneWidget);
+      final after = tester.state<EditableTextState>(editable);
+      expect(after, same(before));
+      expect(after.widget.focusNode.hasFocus, isTrue);
+      expect(textOf(tester, AutofillField.title), 'Airbag (Live)');
+    },
+  );
+
+  testWidgets(
     'GivenADesktop_WhenTheTagEditorOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
     (tester) async {
       await open(tester, harnessFor());
