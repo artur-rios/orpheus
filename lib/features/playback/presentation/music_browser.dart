@@ -571,16 +571,24 @@ class _Breadcrumb extends StatelessWidget {
               if (index > 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: BifrostSpace.s4,
+                    horizontal: BifrostSpace.s8,
                   ),
-                  child: Text('›', style: theme.textTheme.bodySmall),
+                  child: Text(
+                    '›',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: BifrostColors.of(context).muted,
+                    ),
+                  ),
                 ),
               // The last crumb is where the owner already is, so it is text
               // rather than a control that would do nothing.
               if (onTap == null)
                 Text(label, style: theme.textTheme.bodySmall)
               else
-                TextButton(onPressed: onTap, child: Text(label)),
+                // A link on the keyline: its label starts at the edge of its
+                // box, so the first crumb lines up with the page under the
+                // controls, and the gaps either side of a separator match.
+                BifrostLinkButton(onPressed: onTap, label: Text(label)),
             ],
           ],
         ),

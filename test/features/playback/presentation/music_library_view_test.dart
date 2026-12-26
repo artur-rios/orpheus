@@ -883,6 +883,29 @@ void main() {
     );
 
     testWidgets(
+      'GivenARecordIsOpen_WhenTheBreadcrumbIsDrawn_ThenItsFirstCrumbStartsOnThePagesEdge',
+      (tester) async {
+        final harness = Harness(library: library);
+        await tester.pumpHarness(harness, area());
+        await tester.tap(find.text('Radiohead'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK Computer'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getTopLeft(find.text('Library')).dx,
+          tester.getTopLeft(find.byType(MusicLibraryView)).dx,
+        );
+        // Still a button, and still a whole target.
+        expect(find.widgetWithText(TextButton, 'Library'), findsOneWidget);
+        expect(
+          tester.getSize(find.widgetWithText(TextButton, 'Library')).height,
+          greaterThanOrEqualTo(BifrostSizes.minTarget),
+        );
+      },
+    );
+
+    testWidgets(
       'GivenAnAndroidPhone_WhenTheRowsAreDrawn_ThenEveryButtonIsAWholeTarget',
       (tester) async {
         final harness = Harness(library: library);
