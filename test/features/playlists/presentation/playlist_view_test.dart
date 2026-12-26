@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ import 'package:orpheus/features/autofill/domain/tag_writer.dart';
 import 'package:orpheus/features/autofill/presentation/autofill_screen.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
 import 'package:orpheus/features/playback/domain/playback_queue.dart';
+import 'package:orpheus/features/playback/presentation/album_art.dart';
 import 'package:orpheus/features/playback/presentation/music_rows.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/playlists/presentation/playlist_cover.dart';
@@ -253,6 +255,85 @@ void main() {
         final greyed = Theme.of(tester.element(row('Ghost'))).disabledColor;
         expect(tester.widget<ListTile>(row('Ghost')).textColor, greyed);
         expect(tester.widget<ListTile>(row('Alpha')).textColor, isNull);
+      },
+    );
+
+    /// Road trip with a song whose name is too long for any phone's row,
+    /// open in a window [width] wide.
+    Future<void> showLongNamed(WidgetTester tester, double width) async {
+      final long = entry(
+        id: 'l',
+        title: 'Midnight Static Over The Harbour Lights Forever',
+        artist: 'Band',
+        album: 'First',
+        duration: const Duration(minutes: 3, seconds: 17),
+      );
+      final harness = Harness(
+        library: [a, long],
+        playlists: [
+          playlist('p1', 'Road trip', [at('e1', a), at('e2', long)]),
+        ],
+      );
+      harness.read(playlistBrowseProvider.notifier).open('p1');
+      await tester.pumpHarness(
+        harness,
+        const Scaffold(body: PlaylistsView()),
+        window: Size(width, 800),
+      );
+    }
+
+    testWidgets(
+      'GivenAPlaylistOnAPhone_WhenItsRowsAreDrawn_ThenANameHasAtLeastTheRoomAThreeButtonRowGives',
+      (tester) async {
+        await showLongNamed(tester, 360);
+
+        const name = 'Midnight Static Over The Harbour Lights Forever';
+        final tile = row(name);
+        final title = find.descendant(of: tile, matching: find.text(name));
+        final duration = find.descendant(
+          of: tile,
+          matching: find.text('03:17'),
+        );
+        final cover = find.descendant(
+          of: tile,
+          matching: find.byType(AlbumArt),
+        );
+
+        // What the theme's padding and Material's gap either side of the
+        // name left it: the room the name had before.
+        final padding = AppTheme.light.listTileTheme.contentPadding!;
+        const materialGap = 16.0;
+        final before =
+            tester.getSize(tile).width -
+            padding.horizontal -
+            tester.getSize(cover).width -
+            materialGap * 2 -
+            tester.getSize(duration).width;
+
+        final paragraph = tester.renderObject<RenderParagraph>(title);
+        expect(paragraph.didExceedMaxLines, isTrue, reason: 'cut, not wrapped');
+        expect(tester.getSize(title).width, greaterThanOrEqualTo(before + 24));
+        // The time keeps its distance from the name's box.
+        expect(
+          tester.getRect(duration).left - tester.getRect(title).right,
+          greaterThanOrEqualTo(8),
+        );
+        // One line for the name, so every row of the list is one height.
+        expect(
+          tester.getSize(tile).height,
+          tester.getSize(row('Alpha')).height,
+        );
+      },
+    );
+
+    testWidgets(
+      'GivenAPlaylistFrom600Wide_WhenItsRowsAreDrawn_ThenTheyKeepTheThemesPaddingAndGap',
+      (tester) async {
+        await showLongNamed(tester, 600);
+
+        final tile = tester.widget<ListTile>(row('Alpha'));
+        expect(tile.contentPadding, isNull);
+        expect(tile.horizontalTitleGap, isNull);
       },
     );
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/l10n/generated/app_localizations.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/library/domain/library_access.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/domain/music_catalog.dart';
@@ -16,6 +17,16 @@ import '../../../support/test_container.dart';
 /// The folders screen: what it promises, and what it reports.
 void main() {
   Widget view() => const Scaffold(body: LibraryFoldersView());
+
+  /// The WCAG contrast ratio between two colours.
+  double contrast(Color a, Color b) {
+    final first = a.computeLuminance();
+    final second = b.computeLuminance();
+    final lighter = first > second ? first : second;
+    final darker = first > second ? second : first;
+
+    return (lighter + 0.05) / (darker + 0.05);
+  }
 
   testWidgets(
     'GivenNoFolderIsRegistered_WhenTheScreenIsShown_ThenItSaysSoAndOffersToAddOne',
@@ -351,6 +362,56 @@ void main() {
       );
       expect(words, findsOneWidget);
       expectIconBeside(tester, words);
+    },
+  );
+
+  testWidgets(
+    'GivenTheScanFailureCard_WhenItIsDrawnInEitherTheme_ThenItsIconIsToldFromTheCard',
+    (tester) async {
+      final harness = Harness(
+        access: FakeLibraryAccess(LibraryAccessDecision.denied),
+        settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+      );
+      await harness.read(scanControllerProvider.notifier).scan();
+
+      for (final (name, theme) in [
+        ('light', AppTheme.light),
+        ('dark', AppTheme.dark),
+      ]) {
+        await tester.pumpHarness(harness, Theme(data: theme, child: view()));
+
+        final card = find.byType(Card);
+        // The tone the card is drawn in: its Material's.
+        final drawn = tester
+            .widget<Material>(
+              find.descendant(of: card, matching: find.byType(Material)).first,
+            )
+            .color!;
+        expect(drawn.a, 1, reason: '$name: an opaque tone, the one that shows');
+        final icon = tester.widget<Icon>(
+          find.descendant(of: card, matching: find.byIcon(Icons.error_outline)),
+        );
+        final words = tester.widget<Text>(
+          find.descendant(
+            of: card,
+            matching: find.text(
+              lookupAppLocalizations(const Locale('en'))
+                  .failurePermissionDenied,
+            ),
+          ),
+        );
+
+        expect(
+          contrast(icon.color!, drawn),
+          greaterThanOrEqualTo(3),
+          reason: '$name: the icon on the card',
+        );
+        expect(
+          contrast(words.style!.color!, drawn),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name: the words on the card',
+        );
+      }
     },
   );
 

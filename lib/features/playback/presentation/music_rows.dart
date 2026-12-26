@@ -180,6 +180,9 @@ abstract final class ThreeButtonRow {
 
   /// The tile's padding: 8 at its start and none at its end on a phone, or
   /// `null` for the theme's.
+  ///
+  /// A song's row ([SongTile]) takes it too, and [gap]: its ⋮ button beside
+  /// the tile ends the row as these rows' last button does.
   static EdgeInsetsGeometry? padding(BuildContext context) => onPhone(context)
       ? const EdgeInsetsDirectional.only(start: BifrostSpace.s8)
       : null;
@@ -1043,6 +1046,12 @@ class SongTile extends StatelessWidget {
 
     return ListTile(
       selected: ticked ?? false,
+      // A phone's name gets the room a three-button row gives its own: the
+      // row's ⋮ beside the tile carries its own space, as their last button
+      // does. The title stays one line, so every row of a list is one
+      // height.
+      contentPadding: ThreeButtonRow.padding(context),
+      horizontalTitleGap: ThreeButtonRow.gap(context),
       // Not `enabled: false`, which would also stop the row being picked.
       textColor: faded,
       leading: ticked != null
