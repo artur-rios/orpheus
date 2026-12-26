@@ -1,4 +1,3 @@
-import 'package:bifrost_ui/testing.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,26 +9,26 @@ import '../../../support/entries.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
-/// The rows of artists and records on a phone, drawn in the fonts the app
-/// ships: where a name breaks depends on the width of its letters, which the
-/// test font's square boxes do not have.
+/// The rows of artists and records on a phone.
+///
+/// Drawn in the test font, as the whole suite is: a font loaded here would
+/// stay loaded for every file run after this one in the same bundle. In it
+/// every glyph, the space included, is as wide as the text is high, so a
+/// name's width is its length times the advance. On a 360 phone the name's
+/// column of a row with three buttons is 84 px and a name's advance 15.3 px
+/// (15.5 px type): five glyphs a line. So the names below keep their words
+/// to five letters, and those words always fit a line; "Unbearably", ten,
+/// is the one word wider than the line.
 void main() {
-  setUpAll(loadBifrostFonts);
-
-  // The screenshot harness' own artists and records.
   const records = [
-    ('Ana Lua', 'Cartas ao Vento'),
-    ('Northern Static', 'Signal Fires'),
-    ('Harbour Lights Orchestra', 'Nocturnes for a Sleeping City'),
+    ('Ana Lua', 'Rain Songs'),
     ('Mono Lake', 'Glass'),
-    ('Juniper & the Owls', 'Kitchen Table Songs'),
     ('Tiago Serra', 'Quiet Hours'),
-    (
-      'Velvet Arcade',
-      'The Unbearably Long Title of a Record That Will Not Fit on Any '
-          'Screen You Own',
-    ),
-    ('Quiet Engines', 'Blue Hour Sessions'),
+    ('Pine Owls', 'Blue Hour'),
+    ('Rosa Mar', 'Unbearably Long'),
+    ('Tide', 'Salt Roads'),
+    ('Lena Bloom', 'Night Tapes'),
+    ('Ruth Cole', 'Paper Boats'),
   ];
   // Nineteen tracks a record, so an artist's row says "19 tracks", as the
   // longest count in the harness does.
@@ -124,14 +123,26 @@ void main() {
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(find.text(name), 60, scrollable: list);
         await tester.pumpAndSettle();
-        // One word of the harness' names is wider than a phone's name
-        // room: "Unbearably", which no text widget keeps whole on a line
-        // without being measured. It is the only word allowed a break.
+        // One word of these names is wider than a phone's name room:
+        // "Unbearably", which no text widget keeps whole on a line without
+        // being measured. It is the only word allowed a break.
         final broken = wordsBrokenIn(tester, name);
         expect(broken, everyElement('Unbearably'), reason: name);
         for (final word in broken) {
           expect(widerThanTheLine(tester, name, word), isTrue, reason: word);
         }
+        // Every name of two words is wider than a line here, so each does
+        // take its second line: the breaks checked above happened.
+        if (name.contains(' ')) {
+          final title = tester.renderObject<RenderParagraph>(find.text(name));
+          expect(
+            title.size.height,
+            greaterThan(title.text.style!.fontSize! * 1.5),
+            reason: '$name on two lines',
+          );
+        }
+        // And the one word wider than the line is broken, by the allowance.
+        if (name == 'Unbearably Long') expect(broken, ['Unbearably']);
       }
     });
   }
@@ -139,10 +150,13 @@ void main() {
   testWidgets(
     'GivenArtistsOnAPhone_WhenTheRowsAreDrawn_ThenTheirTrackCountsAreWhole',
     (tester) async {
+      // "19 tracks" is nine glyphs of 13.5 px in the test font, 121.5 px:
+      // wider than a 360 phone's 84 px column, which fits it in the app's
+      // own font. At 411 the column is 135 px.
       await tester.pumpHarness(
         Harness(library: library),
         area(),
-        window: const Size(360, 800),
+        window: const Size(411, 800),
       );
 
       for (final count in find.text('19 tracks').evaluate()) {
@@ -163,7 +177,8 @@ void main() {
         Harness(
           library: [
             entry(id: '1', title: 'One', artist: word, album: 'Record'),
-            entry(id: '2', title: 'Two', artist: 'Ana Lua', album: 'Other'),
+            // One word that fits the line, so one line high.
+            entry(id: '2', title: 'Two', artist: 'Ana', album: 'Other'),
           ],
         ),
         area(),
@@ -171,7 +186,7 @@ void main() {
       );
 
       final long = tester.renderObject<RenderParagraph>(find.text(word));
-      final short = tester.renderObject<RenderParagraph>(find.text('Ana Lua'));
+      final short = tester.renderObject<RenderParagraph>(find.text('Ana'));
       expect(long.didExceedMaxLines, isTrue);
       expect(long.size.height, short.size.height);
     },
@@ -226,16 +241,18 @@ void main() {
         ),
     ];
 
-    /// The Songs view at 360 × 640 in [locale], with [picked] songs picked.
+    /// The Songs view [width] wide and 640 high in [locale], with [picked]
+    /// songs picked.
     Future<void> pick(
       WidgetTester tester,
       int picked, {
       Locale locale = const Locale('en'),
+      double width = 360,
     }) async {
       await tester.pumpHarness(
         Harness(library: songs),
         area(),
-        window: const Size(360, 640),
+        window: Size(width, 640),
         locale: locale,
       );
       await tester.tap(
@@ -276,9 +293,12 @@ void main() {
     );
 
     testWidgets(
-      'GivenThreePickedOnA360Phone_WhenTheBarShows_ThenTheCountIsWholeAtItsNaturalSize',
+      'GivenThreePickedOnAPhoneWithRoomForTheCount_WhenTheBarShows_ThenTheCountIsWholeAtItsNaturalSize',
       (tester) async {
-        await pick(tester, 3);
+        // "3 selected" is ten glyphs of 15 px in the test font, 150 px: a 360
+        // phone leaves the count 88 px (it fits there in the app's own
+        // font), a 440 one 168.
+        await pick(tester, 3, width: 440);
 
         final count = countOf(tester, '3 selected');
         expect(count.text.didExceedMaxLines, isFalse);
