@@ -19,6 +19,7 @@ import 'package:orpheus/features/playlists/presentation/playlists_view.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/fake_playlists.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -673,6 +674,27 @@ void main() {
         expect(harness.playlistStore.playlists, hasLength(1));
       },
     );
+
+    for (final how in Leaving.values) {
+      testWidgets(
+        'GivenTheDeleteQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenThePlaylistStays',
+        (tester) async {
+          final harness = harnessOver([roadTrip]);
+          await tester.pumpHarness(
+            harness,
+            const Scaffold(body: PlaylistsView()),
+            window: questionPhoneWindow,
+          );
+
+          await openMenuOf(tester, 'Road trip');
+          await choose(tester, 'Delete…');
+          await leaveQuestion(tester, how, title: 'Delete Road trip?');
+
+          expect(find.widgetWithText(ListTile, 'Road trip'), findsOneWidget);
+          expect(harness.playlistStore.playlists, hasLength(1));
+        },
+      );
+    }
 
     testWidgets(
       'GivenAWriteThatFails_WhenAPlaylistIsRenamed_ThenTheFailureIsSaidAndTheNameStays',

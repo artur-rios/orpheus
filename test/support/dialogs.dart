@@ -1,0 +1,71 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The window the questions are left in: a phone's, where a question is a
+/// bottom sheet that can also be dragged away.
+const Size questionPhoneWindow = Size(360, 760);
+
+/// The ways out of a question that are not one of its answers.
+enum Leaving {
+  /// A tap on the dimmed window around it.
+  barrier,
+
+  /// The system's back: the Android button, the escape key.
+  back,
+
+  /// On a phone, the sheet dragged down off the window.
+  drag,
+}
+
+/// Leaves the question titled [title] by [how], without answering it.
+Future<void> leaveQuestion(
+  WidgetTester tester,
+  Leaving how, {
+  required String title,
+}) async {
+  expect(find.text(title), findsOneWidget);
+  switch (how) {
+    case Leaving.barrier:
+      // The window's top corner: above a phone's sheet, beside a dialog.
+      await tester.tapAt(const Offset(4, 4));
+    case Leaving.back:
+      await tester.binding.handlePopRoute();
+    case Leaving.drag:
+      await tester.drag(find.text(title), const Offset(0, 600));
+  }
+  await tester.pumpAndSettle();
+  expect(find.text(title), findsNothing);
+}
+
+/// The card a centred dialog draws: the [AlertDialog]'s own [Material], not
+/// the window-wide box it is centred in.
+Rect dialogCard(WidgetTester tester) => tester.getRect(
+  find
+      .descendant(of: find.byType(AlertDialog), matching: find.byType(Material))
+      .first,
+);
+
+/// Asserts that the one dialog open is a centred [AlertDialog] no wider than
+/// Bifrost's dialog, in a window of [window].
+void expectCentredDialog(WidgetTester tester, Size window) {
+  expect(find.byType(AlertDialog), findsOneWidget);
+  final card = dialogCard(tester);
+  expect(card.width, lessThanOrEqualTo(BifrostSizes.dialogMax));
+  expect(card.center.dx, closeTo(window.width / 2, 1));
+  expect(card.center.dy, closeTo(window.height / 2, 1));
+}
+
+/// Asserts that the one dialog open is a full-screen form over a window of
+/// [window]: no [AlertDialog], the form's bar with its close action, filling
+/// the window.
+void expectFullScreenForm(WidgetTester tester, Size window) {
+  expect(find.byType(AlertDialog), findsNothing);
+  final form = find.byType(Dialog);
+  expect(form, findsOneWidget);
+  expect(tester.getRect(form), Offset.zero & window);
+  expect(
+    find.descendant(of: form, matching: find.byTooltip('Close')),
+    findsOneWidget,
+  );
+}

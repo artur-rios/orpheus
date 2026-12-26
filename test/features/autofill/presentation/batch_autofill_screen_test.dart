@@ -17,6 +17,7 @@ import 'package:orpheus/features/library/domain/music_entry.dart';
 
 import '../../../support/batch_autofill_fixtures.dart';
 import '../../../support/fakes.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -505,6 +506,23 @@ void main() {
     expect(stateOf(harness).stage, BatchStage.finished);
     expect(stateOf(harness).needYou, 1);
   });
+
+  for (final how in Leaving.values) {
+    testWidgets(
+      'GivenTheClearQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenTheBatchStays',
+      (tester) async {
+        final (harness, _) = await aFinishedBatch(tester);
+        await show(tester, harness, window: questionPhoneWindow);
+
+        await tester.tap(find.text('Clear list'));
+        await tester.pumpAndSettle();
+        await leaveQuestion(tester, how, title: 'Clear the list?');
+
+        expect(stateOf(harness).stage, BatchStage.finished);
+        expect(stateOf(harness).needYou, 1);
+      },
+    );
+  }
 
   testWidgets('GivenTheRefusal_WhenShown_ThenTheAccessMessage', (tester) async {
     final library = albumOf('Alpha');

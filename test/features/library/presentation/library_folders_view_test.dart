@@ -11,6 +11,7 @@ import 'package:orpheus/features/library/domain/music_catalog.dart';
 import 'package:orpheus/features/library/presentation/library_folders_view.dart';
 
 import '../../../support/fakes.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -235,7 +236,10 @@ void main() {
 
       await tester.pumpHarness(harness, view());
 
-      expect(find.text('Android will not hand this folder over'), findsOneWidget);
+      expect(
+        find.text('Android will not hand this folder over'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Allow all files'));
       await tester.pumpAndSettle();
@@ -482,4 +486,25 @@ void main() {
       expect(find.text('Orpheus already reads every folder'), findsNothing);
     },
   );
+
+  // A question left without an answer is a no, however it was left: by the
+  // window around it, by back, or on a phone by its sheet dragged away.
+  for (final how in Leaving.values) {
+    testWidgets(
+      'GivenTheRemoveQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenTheFolderStays',
+      (tester) async {
+        final harness = Harness(
+          settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+        );
+        await tester.pumpHarness(harness, view(), window: questionPhoneWindow);
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+
+        await leaveQuestion(tester, how, title: 'Remove this folder?');
+
+        expect(harness.read(libraryFoldersControllerProvider), ['/music']);
+        expect(find.text('/music'), findsOneWidget);
+      },
+    );
+  }
 }

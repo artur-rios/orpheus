@@ -1,13 +1,17 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
 
 /// The one confirmation dialog.
 ///
-/// One, rather than a hand-built `AlertDialog` at each call site, so that
-/// every question this application asks is worded, laid out and dismissed the
-/// same way — and so that "the destructive button is the one that is not
-/// focused" is a property of the application rather than a habit.
+/// One, rather than a hand-built dialog at each call site, so that every
+/// question this application asks is worded, laid out and dismissed the same
+/// way — and so that "the destructive button is the one that is not focused"
+/// is a property of the application rather than a habit.
+///
+/// Bifrost's confirmation: a bottom sheet on a phone, its actions stacked
+/// full width, and a centred dialog from 600 px up.
 class ConfirmationDialog extends StatelessWidget {
   /// Creates the dialog.
   const ConfirmationDialog({
@@ -28,8 +32,9 @@ class ConfirmationDialog extends StatelessWidget {
 
   /// Asks, and answers what the owner said.
   ///
-  /// `false` for a dialog dismissed with the escape key or a tap outside it,
-  /// which is the same answer as cancelling — a question nobody answered is
+  /// `false` for a question left without an answer — the escape key or the
+  /// back button, a tap outside it, or on a phone the sheet dragged away —
+  /// which is the same answer as cancelling: a question nobody answered is
   /// not a yes.
   static Future<bool> ask(
     BuildContext context, {
@@ -37,8 +42,9 @@ class ConfirmationDialog extends StatelessWidget {
     required String body,
     required String confirmLabel,
   }) async =>
-      await showDialog<bool>(
+      await showBifrostDialogRoute<bool>(
         context: context,
+        size: BifrostDialogSize.confirmation,
         builder: (context) => ConfirmationDialog(
           title: title,
           body: body,
@@ -50,9 +56,11 @@ class ConfirmationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colours = BifrostColors.of(context);
 
-    return AlertDialog(
-      title: Text(title),
+    return BifrostDialogLayout(
+      title: title,
+      size: BifrostDialogSize.confirmation,
       content: Text(body),
       actions: [
         TextButton(
@@ -62,7 +70,14 @@ class ConfirmationDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(l10n.cancel),
         ),
+        // The destructive button, styled as Bifrost's adopting guide allows
+        // until its theme has a danger style: every question this dialog
+        // asks is about losing or replacing something.
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: colours.error,
+            foregroundColor: colours.onError,
+          ),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
         ),
