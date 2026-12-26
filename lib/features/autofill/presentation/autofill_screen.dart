@@ -179,6 +179,8 @@ class _Failed extends StatelessWidget {
           ? l10n.autofillRateLimited
           : l10n.autofillUnreachable,
       retryLabel: l10n.autofillTryAgain,
+      // As it always was: the state does not move the focus.
+      focusesRetry: false,
       onRetry: onRetry,
     );
   }

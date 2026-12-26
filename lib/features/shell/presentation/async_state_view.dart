@@ -96,6 +96,7 @@ class ShellFailureView extends StatelessWidget {
     this.failure,
     this.message,
     this.retryLabel,
+    this.focusesRetry = true,
     super.key,
   });
 
@@ -113,6 +114,12 @@ class ShellFailureView extends StatelessWidget {
 
   /// The retry's label, where the screen has its own; "Retry" otherwise.
   final String? retryLabel;
+
+  /// Whether the retry takes the focus when the state appears, as the
+  /// shell's views' always has. A page whose failure never took it (the
+  /// autofill page's) passes false: where focus lands is behaviour, and the
+  /// sentence is then what a screen reader reads first.
+  final bool focusesRetry;
 
   /// Runs the operation again.
   final VoidCallback onRetry;
@@ -145,10 +152,11 @@ class ShellFailureView extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: BifrostSpace.s16),
-              // Autofocused: on a failure state the retry *is* the screen's
-              // primary action, and it has to be reachable without a pointer.
+              // Autofocused unless the caller says otherwise: on a failure
+              // state the retry *is* the screen's primary action, and it has
+              // to be reachable without a pointer (see [focusesRetry]).
               FilledButton.icon(
-                autofocus: true,
+                autofocus: focusesRetry,
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
                 label: Text(retryLabel ?? l10n.retry),

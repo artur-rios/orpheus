@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -279,20 +280,28 @@ void main() {
   );
 
   testWidgets(
-    'GivenMusicBrainzCannotBeReached_WhenTheAutofillPageIsDrawn_ThenItIsTheShellsFailureStateWithItsRetryFocused',
+    'GivenAFailedLookup_WhenTheAutofillPageShowsIt_ThenFocusStaysWhereItWas',
     (tester) async {
       final harness = harnessFor();
       harness.metadata.failure = MetadataSourceFailure.unreachable;
 
       await openScreen(tester, harness, {AutofillField.artist});
 
+      // The shell's failure state, in the lookup's words.
       final view = tester.widget<ShellFailureView>(
         find.byType(ShellFailureView),
       );
       expect(view.message, 'MusicBrainz could not be reached.');
-      // The page's primary action, reached without a pointer, as every
-      // failure state's retry is.
-      expect(Focus.of(tester.element(find.text('Try again'))).hasFocus, isTrue);
+      // The state does not take the focus: a screen reader reads the
+      // sentence that says what failed before anything else, as on develop.
+      final retry = Focus.of(tester.element(find.text('Try again')));
+      expect(retry.hasPrimaryFocus, isFalse);
+      // And the retry is still reached from the keyboard.
+      for (var press = 0; press < 10 && !retry.hasPrimaryFocus; press++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(retry.hasPrimaryFocus, isTrue);
     },
   );
 
