@@ -9,7 +9,8 @@
 // its window is drawn as it overflows and listed in `overflows.txt`; anything
 // else a capture throws is listed in `exceptions.txt` and fails its test (see
 // `screenshot_support.dart`), as does a screen whose window does not show the
-// texts its state is known by; a capture that fails leaves no picture. It
+// texts its state is known by, or fails a check of its own; a capture that
+// fails leaves no picture. It
 // lives outside `test/` on purpose: `tools/test_bundles.dart` reads `test/`
 // only, so the suite never runs it, and it asserts nothing about the look.
 import 'package:flutter/foundation.dart';
@@ -94,7 +95,13 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
       for (final text in missing) {
         faults.add('Expected the window to show "$text", and it does not.');
       }
-      if (missing.isEmpty) await capture(tester, screen.name, brightness);
+      // And what else the screen asks of its window, checked as it is about
+      // to be drawn.
+      final broken = screen.checks?.call(tester) ?? const <String>[];
+      faults.addAll(broken);
+      if (missing.isEmpty && broken.isEmpty) {
+        await capture(tester, screen.name, brightness);
+      }
     } on Object catch (error) {
       faults.add(describeFault(error));
     } finally {

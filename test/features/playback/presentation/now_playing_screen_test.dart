@@ -185,6 +185,12 @@ void main() {
 
       expect(drawn(Icons.repeat), (colours.accentTint, colours.accent));
       expect(drawn(Icons.lyrics), (colours.accentTint, colours.accent));
+
+      // Repeating this track: its own glyph, on the same tint.
+      await tester.tap(find.byIcon(Icons.repeat));
+      await tester.pumpAndSettle();
+
+      expect(drawn(Icons.repeat_one), (colours.accentTint, colours.accent));
     },
   );
 
@@ -426,7 +432,16 @@ void main() {
     );
   }
 
-  for (final window in const [Size(1280, 1400), Size(480, 1060)]) {
+  // Each window lands on one branch of the rule: its largest side, the
+  // window's height (0.42 of the body under the bar) and its width (less the
+  // page's padding either side). The side each comes to is written out, so a
+  // window that slid onto another branch would say so.
+  for (final (window, side) in const [
+    (Size(1280, 1400), NowPlayingScreen.coverMaximum),
+    (Size(480, 1060), NowPlayingScreen.coverMaximum),
+    (Size(1280, 1050), (1050 - kToolbarHeight) * 0.42),
+    (Size(400, 1000), 400.0 - 48),
+  ]) {
     testWidgets(
       'GivenAWindowWithRoomToSpare_WhenThePlayerIsOpen_ThenTheSleeveIsWhatItWas'
       ' (${window.width.round()} × ${window.height.round()})',
@@ -438,8 +453,106 @@ void main() {
         final rule = min(window.width - 48, body * 0.42)
             .clamp(NowPlayingScreen.coverMinimum, NowPlayingScreen.coverMaximum)
             .toDouble();
+        expect(rule, side);
         expect(tester.getSize(find.byType(RaisedAlbumArt)).height, rule);
       },
     );
   }
+
+  // A title that takes two lines in any window, after one that takes one.
+  const twoLines =
+      'The Song Whose Title Runs Long Enough To Take Two Lines In Any Window '
+      'Of Them';
+  final titled = [
+    library.first,
+    entry(
+      id: '3',
+      title: twoLines,
+      artist: 'Radiohead',
+      album: 'OK Computer',
+      track: 2,
+    ),
+  ];
+
+  /// The side the sleeve is drawn at.
+  double sleeveOf(WidgetTester tester) =>
+      tester.getSize(find.byType(RaisedAlbumArt)).height;
+
+  for (final window in const [Size(360, 760), Size(1280, 820)]) {
+    testWidgets(
+      'GivenAOneLineAndATwoLineTitle_WhenEachPlaysInTheSameWindow_ThenTheSleeveIsTheSameSize'
+      ' (${window.width.round()} × ${window.height.round()})',
+      (tester) async {
+        final harness = Harness(library: titled);
+        await harness.library();
+        final controller = harness.read(
+          audioPlaybackControllerProvider.notifier,
+        );
+        await controller.playAlbum(titled.first.file);
+        await tester.pumpHarness(
+          harness,
+          const NowPlayingScreen(),
+          window: window,
+        );
+
+        final oneLine = tester
+            .renderObject<RenderParagraph>(find.text('Airbag'))
+            .size
+            .height;
+        final withOneLine = sleeveOf(tester);
+
+        await controller.next();
+        await tester.pumpAndSettle();
+
+        // The second title does take its two lines.
+        expect(
+          tester.renderObject<RenderParagraph>(find.text(twoLines)).size.height,
+          greaterThanOrEqualTo(oneLine * 2),
+        );
+        expect(sleeveOf(tester), withOneLine);
+      },
+    );
+
+    testWidgets(
+      'GivenNothingPlaying_WhenThePlayerIsOpen_ThenTheSleeveIsTheSizeItIsWhilePlaying'
+      ' (${window.width.round()} × ${window.height.round()})',
+      (tester) async {
+        final harness = Harness(library: library);
+        await harness.library();
+        await tester.pumpHarness(
+          harness,
+          const NowPlayingScreen(),
+          window: window,
+        );
+        expect(find.text('Nothing is playing'), findsOneWidget);
+        final idle = sleeveOf(tester);
+
+        await harness
+            .read(audioPlaybackControllerProvider.notifier)
+            .playAlbum(library.first.file);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Radiohead'), findsOneWidget);
+        expect(sleeveOf(tester), idle);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenThePlayer_WhenTheLyricsAreToggled_ThenNothingBelowMoves',
+    (tester) async {
+      await playingIn(tester, const Size(1280, 820));
+      final next = find.byTooltip('Next track');
+      final before = tester.getRect(next);
+
+      await tester.tap(find.byTooltip('Show the lyrics'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RaisedAlbumArt), findsNothing);
+      expect(tester.getRect(next), before);
+
+      await tester.tap(find.byTooltip('Hide the lyrics'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(next), before);
+    },
+  );
 }

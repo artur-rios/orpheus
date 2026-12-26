@@ -170,6 +170,22 @@ void main() {
   );
 
   testWidgets(
+    'GivenTheNarrowestPhone_WhenTheArtistsAreDrawn_ThenANamesColumnIsAtLeast84Wide',
+    (tester) async {
+      // The room a name has at 360 behind a row's three buttons, which the
+      // tests at 411 and 440 no longer measure.
+      await tester.pumpHarness(
+        Harness(library: library),
+        area(),
+        window: const Size(360, 800),
+      );
+
+      final name = tester.renderObject<RenderParagraph>(find.text('Ana Lua'));
+      expect(name.constraints.maxWidth, greaterThanOrEqualTo(84));
+    },
+  );
+
+  testWidgets(
     'GivenALongOneWordNameOnAPhone_WhenTheRowsAreDrawn_ThenItIsCutOnItsOneLine',
     (tester) async {
       const word = 'Supercalifragilisticexpialidocious';
@@ -306,6 +322,19 @@ void main() {
         expect(count.drawn.width, closeTo(count.text.size.width, 0.01));
         expect(count.drawn.right, lessThanOrEqualTo(count.box.right));
         expect(find.byTooltip('Select all'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'GivenThreePickedOnA360Phone_WhenTheBarShows_ThenTheCountsBoxIsAtLeast88Wide',
+      (tester) async {
+        // The room the narrowest phone leaves the count, which the test at
+        // 440 no longer measures.
+        await pick(tester, 3);
+
+        final count = countOf(tester, '3 selected');
+        expect(count.box.width, greaterThanOrEqualTo(88));
+        expect(count.drawn.right, lessThanOrEqualTo(count.box.right + 0.01));
       },
     );
 

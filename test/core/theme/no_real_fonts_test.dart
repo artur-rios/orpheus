@@ -31,7 +31,21 @@ void main() {
 
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('GivenEachWayToLoadAFont_WhenALineCallsIt_ThenTheGuardCatchesIt', () {
+    for (final line in const [
+      'setUpAll(loadBifrostFonts);',
+      "final loader = FontLoader('Geist');",
+      "await loadFontFromList(bytes, fontFamily: 'Geist');",
+      'await loadAppFonts();',
+    ]) {
+      expect(_loadsFonts.hasMatch(line), isTrue, reason: line);
+    }
+  });
 }
 
-/// Bifrost's loader of every bundled font, or Flutter's own.
-final RegExp _loadsFonts = RegExp(r'\bloadBifrostFonts\b|\bFontLoader\(');
+/// Bifrost's loader of every bundled font, Flutter's own, the engine's
+/// loader of a font's bytes, or golden_toolkit's loader of an app's fonts.
+final RegExp _loadsFonts = RegExp(
+  r'\bloadBifrostFonts\b|\bFontLoader\(|\bloadFontFromList\b|\bloadAppFonts\b',
+);

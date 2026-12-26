@@ -64,6 +64,7 @@ class Screen {
     required this.open,
     required this.expects,
     this.platform,
+    this.checks,
   });
 
   /// The capture's name, as the file names it.
@@ -83,6 +84,12 @@ class Screen {
   /// gave Roboto a fallback for a glyph it lacks; that screen stays Linux in
   /// every set, so two sets differ only by what the application changed.
   final TargetPlatform? platform;
+
+  /// What else must hold in the window before the shot, beyond [expects]:
+  /// each fault it returns fails the capture and leaves no picture, as a
+  /// missing text does. For what only the application's own fonts can show,
+  /// since the suite draws in the test font. `null` for nothing more.
+  final List<String> Function(WidgetTester tester)? checks;
 }
 
 // --- The library ------------------------------------------------------------
@@ -1125,6 +1132,7 @@ final List<Screen> screens = <Screen>[
     // sentence where the bar has the room.
     open: _batchRunning,
     expects: ['Harbour Lights Orchestra', '0/${_batch.units.length}'],
+    checks: _badgeClearOfTheNextAction,
   ),
   const Screen(
     'preferences',
@@ -1224,6 +1232,42 @@ final List<Screen> screens = <Screen>[
     expects: const ['Almost there', 'orpheus-installer-9.9.9.sh'],
   ),
 ];
+
+/// Whether the batch's badge, wherever the bar draws one, ends before the
+/// bar's next action begins.
+///
+/// The suite checks this in the test font, where every digit is as wide as
+/// every other; in Geist "0" is wider than "2", and a badge measured on the
+/// wrong digits ran half a pixel over the statistics button at 768. So it is
+/// checked here, in the application's own fonts, too. At 768 the bar must
+/// draw the badge, so the check cannot pass by finding none.
+List<String> _badgeClearOfTheNextAction(WidgetTester tester) {
+  final label = find.ancestor(
+    of: find.descendant(
+      of: find.byType(Badge),
+      matching: find.text('0/${_batch.units.length}'),
+    ),
+    matching: find.byType(Container),
+  );
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  if (label.evaluate().isEmpty) {
+    return [
+      if (width == 768) 'Expected the bar to draw the batch as a badge at 768.',
+    ];
+  }
+  final next = find.widgetWithIcon(IconButton, Icons.insights_outlined);
+  if (next.evaluate().isEmpty) {
+    return ['Expected the statistics button after the badge.'];
+  }
+  final drawn = tester.getRect(label.first);
+  final after = tester.getRect(next);
+
+  return [
+    if (drawn.right > after.left)
+      "Expected the badge's label ($drawn) to end before the next action "
+          '($after).',
+  ];
+}
 
 /// Pumps [screen] in the theme [mode], stored in the preferences as the
 /// owner stores it.

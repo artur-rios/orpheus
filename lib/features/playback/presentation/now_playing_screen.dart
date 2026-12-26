@@ -156,40 +156,77 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                 rest: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      // Never the file name: the metadata title, the same one
-                      // the bar and the browsing area agree a track is called.
-                      current == null
-                          ? l10n.playbackNothingPlaying
-                          : musicTitleForFile(ref, current, l10n),
-                      style: theme.textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    // The words hold the room they take at their most, two
+                    // lines of title, the artist's line and the record's,
+                    // whether or not a track has them all: the sleeve is what
+                    // is left, so it keeps one size from track to track in a
+                    // window, and nothing below it moves. They sit centred
+                    // in that room.
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Visibility(
+                          visible: false,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                ' \n ',
+                                style: theme.textTheme.headlineSmall,
+                                maxLines: 2,
+                              ),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(' ', style: theme.textTheme.titleMedium),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(' ', style: theme.textTheme.bodyMedium),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              // Never the file name: the metadata title, the
+                              // same one the bar and the browsing area agree a
+                              // track is called.
+                              current == null
+                                  ? l10n.playbackNothingPlaying
+                                  : musicTitleForFile(ref, current, l10n),
+                              style: theme.textTheme.headlineSmall,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (current != null) ...[
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                // The record's artist rather than the track's
+                                // performer: it is whose record this is, which
+                                // is what the browsing area files it under.
+                                musicAlbumArtistForFile(ref, current, l10n),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colours.muted,
+                                ),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                musicAlbumForFile(ref, current, l10n),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colours.muted,
+                                ),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    if (current != null) ...[
-                      const SizedBox(height: BifrostSpace.s4),
-                      Text(
-                        // The record's artist rather than the track's
-                        // performer: it is whose record this is, which is what
-                        // the browsing area files it under.
-                        musicAlbumArtistForFile(ref, current, l10n),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colours.muted,
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: BifrostSpace.s4),
-                      Text(
-                        musicAlbumForFile(ref, current, l10n),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colours.muted,
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
 
                     const SizedBox(height: BifrostSpace.s24),
                     ConstrainedBox(
