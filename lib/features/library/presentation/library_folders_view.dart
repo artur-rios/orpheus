@@ -142,6 +142,8 @@ class _FolderRow extends ConsumerWidget {
             title: l10n.foldersRemoveTitle,
             body: l10n.foldersRemoveBody,
             confirmLabel: l10n.remove,
+            // It removes a folder from the library.
+            destructive: true,
           );
           if (!confirmed) return;
 

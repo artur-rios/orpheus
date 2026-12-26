@@ -11,7 +11,7 @@ import '../../../support/test_container.dart';
 /// for every way of leaving it unanswered.
 void main() {
   /// A button that asks, and keeps the answer in [answers].
-  Widget asker(List<bool> answers) => Scaffold(
+  Widget asker(List<bool> answers, {bool destructive = true}) => Scaffold(
     body: Builder(
       builder: (context) => TextButton(
         onPressed: () async => answers.add(
@@ -20,6 +20,7 @@ void main() {
             title: 'Remove this folder?',
             body: 'Its tracks leave the library at the next scan.',
             confirmLabel: 'Remove',
+            destructive: destructive,
           ),
         ),
         child: const Text('Ask'),
@@ -27,9 +28,17 @@ void main() {
     ),
   );
 
-  Future<List<bool>> open(WidgetTester tester, Size window) async {
+  Future<List<bool>> open(
+    WidgetTester tester,
+    Size window, {
+    bool destructive = true,
+  }) async {
     final answers = <bool>[];
-    await tester.pumpHarness(Harness(), asker(answers), window: window);
+    await tester.pumpHarness(
+      Harness(),
+      asker(answers, destructive: destructive),
+      window: window,
+    );
     await tester.tap(find.text('Ask'));
     await tester.pumpAndSettle();
 
@@ -64,7 +73,7 @@ void main() {
   );
 
   testWidgets(
-    'GivenAQuestion_WhenItIsDrawn_ThenItsConfirmingButtonIsTheDestructiveOne',
+    'GivenAQuestionThatDestroys_WhenItIsDrawn_ThenItsConfirmingButtonIsTheDestructiveOne',
     (tester) async {
       await open(tester, desktopWindow);
 
@@ -76,6 +85,21 @@ void main() {
           .style!;
       expect(style.backgroundColor!.resolve({}), colours.error);
       expect(style.foregroundColor!.resolve({}), colours.onError);
+    },
+  );
+
+  testWidgets(
+    'GivenAQuestionThatStartsSomething_WhenItIsDrawn_ThenItsConfirmingButtonIsTheOrdinaryFilledOne',
+    (tester) async {
+      await open(tester, desktopWindow, destructive: false);
+
+      // The theme's own filled button: no style of its own.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Remove'))
+            .style,
+        isNull,
+      );
     },
   );
 

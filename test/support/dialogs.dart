@@ -155,3 +155,14 @@ bool closeButtonEnabled(WidgetTester tester) =>
         )
         .onPressed !=
     null;
+
+/// Whether the open question's confirming button, labelled [label], wears
+/// the destructive look: Bifrost's error colour rather than the theme's
+/// filled button.
+bool confirmsDestructively(WidgetTester tester, String label) {
+  final button = find.widgetWithText(FilledButton, label);
+  final style = tester.widget<FilledButton>(button).style;
+
+  return style?.backgroundColor?.resolve({}) ==
+      BifrostColors.of(tester.element(button)).error;
+}

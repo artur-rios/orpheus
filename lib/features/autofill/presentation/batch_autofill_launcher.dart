@@ -57,6 +57,8 @@ Future<void> startBatchAutofill(
         title: l10n.autofillBatchReplaceTitle,
         body: l10n.autofillBatchReplaceBody(batch.needYou),
         confirmLabel: l10n.autofillBatchReplaceConfirm,
+        // It discards the records waiting for the owner, which is all it asks.
+        destructive: true,
       );
       if (!replace || !context.mounted) return;
     case BatchStage.idle || BatchStage.finished:
@@ -86,6 +88,8 @@ Future<void> startBatchAutofill(
       if (skipped > 0) l10n.autofillBatchConfirmSkipped(skipped),
     ].join(' '),
     confirmLabel: l10n.autofillBatchStart,
+    // It starts a run, and destroys nothing.
+    destructive: false,
   );
   if (!confirmed || !context.mounted) return;
 

@@ -652,6 +652,7 @@ void main() {
         await choose(tester, 'Delete…');
         expect(find.text('Delete Road trip?'), findsOneWidget);
         expect(find.text('The songs stay in your library.'), findsOneWidget);
+        expect(confirmsDestructively(tester, 'Delete'), isTrue);
         await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
         await tester.pumpAndSettle();
 

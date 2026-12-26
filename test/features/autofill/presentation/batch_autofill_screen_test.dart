@@ -487,6 +487,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Clear the list?'), findsOneWidget);
     expect(stateOf(harness).stage, BatchStage.finished);
+    // It forgets the records: the destructive look.
+    expect(confirmsDestructively(tester, 'Clear'), isTrue);
     await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
     await tester.pumpAndSettle();
 

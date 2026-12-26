@@ -214,6 +214,8 @@ class PlaylistMenu extends ConsumerWidget {
       title: l10n.playlistDeleteTitle(playlist.name),
       body: l10n.playlistDeleteBody,
       confirmLabel: l10n.playlistDeleteConfirm,
+      // It deletes the playlist.
+      destructive: true,
     );
     if (!confirmed) return;
 

@@ -186,6 +186,8 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
       title: l10n.autofillBatchClearTitle,
       body: l10n.autofillBatchClearBody,
       confirmLabel: l10n.autofillBatchClearConfirm,
+      // It discards the records waiting for the owner.
+      destructive: true,
     );
     if (sure) controller.clear();
   }

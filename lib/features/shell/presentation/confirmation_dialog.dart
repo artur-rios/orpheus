@@ -18,6 +18,7 @@ class ConfirmationDialog extends StatelessWidget {
     required this.title,
     required this.body,
     required this.confirmLabel,
+    required this.destructive,
     super.key,
   });
 
@@ -30,6 +31,14 @@ class ConfirmationDialog extends StatelessWidget {
   /// The word on the confirming button.
   final String confirmLabel;
 
+  /// Whether confirming deletes, removes, discards or stops something.
+  ///
+  /// Such a confirming button wears the destructive look; one that starts
+  /// or continues something is the ordinary filled button. Stated at every
+  /// call site rather than defaulted, so that each question is classified
+  /// by whoever asks it.
+  final bool destructive;
+
   /// Asks, and answers what the owner said.
   ///
   /// `false` for a question left without an answer — the escape key or the
@@ -41,6 +50,7 @@ class ConfirmationDialog extends StatelessWidget {
     required String title,
     required String body,
     required String confirmLabel,
+    required bool destructive,
   }) async =>
       await showBifrostDialogRoute<bool>(
         context: context,
@@ -49,6 +59,7 @@ class ConfirmationDialog extends StatelessWidget {
           title: title,
           body: body,
           confirmLabel: confirmLabel,
+          destructive: destructive,
         ),
       ) ??
       false;
@@ -71,13 +82,15 @@ class ConfirmationDialog extends StatelessWidget {
           child: Text(l10n.cancel),
         ),
         // The destructive button, styled as Bifrost's adopting guide allows
-        // until its theme has a danger style: every question this dialog
-        // asks is about losing or replacing something.
+        // until its theme has a danger style, only where confirming loses
+        // something; otherwise the theme's own filled button.
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colours.error,
-            foregroundColor: colours.onError,
-          ),
+          style: destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: colours.error,
+                  foregroundColor: colours.onError,
+                )
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
         ),

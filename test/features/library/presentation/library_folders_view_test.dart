@@ -125,6 +125,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
 
+      expect(confirmsDestructively(tester, 'Remove'), isTrue);
       await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
 
