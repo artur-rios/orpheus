@@ -15,9 +15,11 @@
 //
 // With `--dart-define=README=true` the same run also retakes the README's two
 // pictures, the artists and a record opened, light, at the size they have
-// always had (945 x 820), into `docs/images/`. It
-// lives outside `test/` on purpose: `tools/test_bundles.dart` reads `test/`
-// only, so the suite never runs it, and it asserts nothing about the look.
+// always had (945 x 820), into `docs/images/`.
+//
+// The harness lives outside `test/` on purpose: `tools/test_bundles.dart`
+// reads `test/` only, so the suite never runs it, and it asserts nothing about
+// the look.
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';

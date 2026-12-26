@@ -17,10 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The destinations follow the window's width in three forms. On a phone they stay a bar across the bottom. From
   600 px wide they are a rail down the side with each name under its icon, where the rail showed the icons alone up
   to 1024 px; from 1024 px they are a sidebar with the names beside the icons and Orpheus' mark and name at its head,
-  which the first 1280 × 820 window shows. The navigation runs the window's full height, and the page's title sits
-  at the head of the page, beside the search and the actions.
-- The playback bar is a panel of its own across the bottom of the window, under the navigation and the page; on a
-  phone it sits above the bar of destinations, as before. Its controls and their order are the same.
+  so a window opened for the first time, 1280 × 820, starts with the sidebar. The navigation reaches the top of the
+  window, and the page's title sits at the head of the page, beside the search and the actions.
+- The playback bar is a panel of its own across the bottom of the window, under the navigation and the page, and
+  the scan's progress and the playback notices, such as a skipped track's, sit in that panel above it; on a phone it
+  sits above the bar of destinations, as before. Its controls and their order are the same.
 - On a phone, a question — removing a folder, deleting a playlist, starting an autofill — opens as a sheet from the
   bottom with its answers stacked full width, and Preferences, *About these exports*, the update offer, a new
   playlist's name and *Add to playlist* open full screen, as the tag editors and *Restore from a backup…* already
@@ -43,9 +44,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On a phone, an artist's or a record's name in a list is no longer cut after a few letters (“Harb…”): the row gives
   it two lines, broken at a space, and every row of the list keeps the same height.
 - On a phone, the tiles of the Albums grid fit their buttons: each tile's ⋮ menu was cut off at its edge.
-- While a batch autofill runs, its badge in the bar (“0/12”) no longer hangs over the Statistics button beside it.
-- At twice the text size on a phone, the theme's and the language's choices in Preferences no longer run past the
-  edge of the window: a choice too long for its field ends in an ellipsis, and the open list shows it whole.
 
 ## [1.8.3] - 2026-11-25
 
