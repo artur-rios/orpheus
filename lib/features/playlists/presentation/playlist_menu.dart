@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,7 +123,7 @@ class PlaylistMenu extends ConsumerWidget {
 
   Future<void> _rename(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final playlists = ref.read(playlistsControllerProvider.notifier);
 
     final name = await PlaylistNameDialog.ask(
@@ -133,12 +134,12 @@ class PlaylistMenu extends ConsumerWidget {
     );
     if (name == null || name == playlist.name) return;
 
-    await _saving(messenger, l10n, () => playlists.rename(playlist.id, name));
+    await _saving(say, l10n, () => playlists.rename(playlist.id, name));
   }
 
   Future<void> _chooseCover(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final playlists = ref.read(playlistsControllerProvider.notifier);
 
     final bytes = await ref.read(coverPickerProvider).pickImage();
@@ -146,31 +147,23 @@ class PlaylistMenu extends ConsumerWidget {
     // The same two formats the tag editor takes, for the same reason: a
     // picture every reader can draw.
     if (!isSupportedCover(bytes)) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.playlistCoverNotImage)),
-      );
+      say(l10n.playlistCoverNotImage);
 
       return;
     }
     // A picture a backup would not read back: refused here, so that Orpheus
     // never makes a backup it cannot restore in full.
     if (bytes.length > maxBackupCoverBytes) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.playlistCoverTooLarge)),
-      );
+      say(l10n.playlistCoverTooLarge);
 
       return;
     }
 
-    await _saving(
-      messenger,
-      l10n,
-      () => playlists.setCover(playlist.id, bytes),
-    );
+    await _saving(say, l10n, () => playlists.setCover(playlist.id, bytes));
   }
 
   Future<void> _removeCover(BuildContext context, WidgetRef ref) => _saving(
-    ScaffoldMessenger.of(context),
+    playlistToastFrom(context),
     AppLocalizations.of(context),
     () =>
         ref.read(playlistsControllerProvider.notifier).removeCover(playlist.id),
@@ -191,7 +184,7 @@ class PlaylistMenu extends ConsumerWidget {
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final playlists = ref.read(playlistsControllerProvider.notifier);
 
     try {
@@ -202,26 +195,18 @@ class PlaylistMenu extends ConsumerWidget {
       // Where it went when that is a path; on Android it is a document
       // provider's address, and only that it was exported is worth saying.
       final path = saved.path;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            path == null
-                ? l10n.playlistExported
-                : l10n.playlistExportSaved(path),
-          ),
-        ),
+      say(
+        path == null ? l10n.playlistExported : l10n.playlistExportSaved(path),
       );
     } on Object catch (error) {
       _log.warning('Could not export ${playlist.id}: $error');
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.playlistExportFailed(playlist.name))),
-      );
+      say(l10n.playlistExportFailed(playlist.name));
     }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final playlists = ref.read(playlistsControllerProvider.notifier);
 
     final confirmed = await ConfirmationDialog.ask(
@@ -234,7 +219,7 @@ class PlaylistMenu extends ConsumerWidget {
 
     // Left open if it was: the tab reads an open playlist that is no longer
     // there as the list of them.
-    await _saving(messenger, l10n, () => playlists.delete(playlist.id));
+    await _saving(say, l10n, () => playlists.delete(playlist.id));
   }
 }
 
@@ -243,7 +228,7 @@ class PlaylistMenu extends ConsumerWidget {
 /// The controller leaves the playlists as they were when a write fails, so
 /// the sentence is the whole of what the owner needs to know.
 Future<void> _saving(
-  ScaffoldMessengerState messenger,
+  PlaylistToast say,
   AppLocalizations l10n,
   Future<void> Function() change,
 ) async {
@@ -251,8 +236,28 @@ Future<void> _saving(
     await change();
   } on Object catch (error) {
     _log.warning('Could not change the playlists: $error');
-    messenger.showSnackBar(SnackBar(content: Text(l10n.playlistSaveFailed)));
+    say(l10n.playlistSaveFailed);
   }
+}
+
+/// Says one sentence about how a playlist action went, in Bifrost's toast.
+///
+/// Every playlist action's report is a sentence with nothing to do about
+/// it, which is what a toast is.
+typedef PlaylistToast = void Function(String message);
+
+/// The [PlaylistToast] of an action started from [context], taken before
+/// the action's first wait.
+///
+/// The row an action was started from may be gone by the time it reports —
+/// moved by the change itself, which reorders the list, or deleted — so the
+/// toast is shown from the root navigator's context rather than the row's:
+/// it outlives every row, sits under the app's theme, and reaches the same
+/// scaffold messenger the row's would.
+PlaylistToast playlistToastFrom(BuildContext context) {
+  final host = Navigator.of(context, rootNavigator: true).context;
+
+  return (message) => BifrostToast.show(host, message);
 }
 
 /// Asks for a name and makes a playlist of it: the one way a playlist is
@@ -262,7 +267,7 @@ Future<void> _saving(
 /// not be saved — which has then been said.
 Future<Playlist?> startNewPlaylist(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+  final say = playlistToastFrom(context);
   final playlists = ref.read(playlistsControllerProvider.notifier);
 
   final name = await PlaylistNameDialog.ask(
@@ -276,7 +281,7 @@ Future<Playlist?> startNewPlaylist(BuildContext context, WidgetRef ref) async {
     return await playlists.create(name);
   } on Object catch (error) {
     _log.warning('Could not create a playlist: $error');
-    messenger.showSnackBar(SnackBar(content: Text(l10n.playlistSaveFailed)));
+    say(l10n.playlistSaveFailed);
 
     return null;
   }

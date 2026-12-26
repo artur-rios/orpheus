@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/app.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/tag_writer.dart';
@@ -96,11 +98,13 @@ void main() {
     at('d3', a),
   ]);
 
-  /// The Playlists tab with [open] open, shuffling with [shuffleSeed].
+  /// The Playlists tab with [open] open, shuffling with [shuffleSeed], in
+  /// [theme] when one is given.
   Future<Harness> show(
     WidgetTester tester,
     Playlist open, {
     int shuffleSeed = 7,
+    ThemeData? theme,
   }) async {
     final harness = Harness(
       library: [a, b, c],
@@ -115,9 +119,39 @@ void main() {
       );
     }
     harness.read(playlistBrowseProvider.notifier).open(open.id);
-    await tester.pumpHarness(harness, const Scaffold(body: PlaylistsView()));
+    const tab = Scaffold(body: PlaylistsView());
+    await tester.pumpHarness(
+      harness,
+      theme == null ? tab : Theme(data: theme, child: tab),
+    );
 
     return harness;
+  }
+
+  /// The tone drawn at [point]: the colour of the smallest ink decoration
+  /// over it, or `null` where none is (the page's own tone shows).
+  Color? toneAt(WidgetTester tester, Offset point) {
+    Color? tone;
+    var smallest = double.infinity;
+    for (final ink in find.byType(Ink).evaluate()) {
+      final color = switch ((ink.widget as Ink).decoration) {
+        BoxDecoration(:final color) => color,
+        ShapeDecoration(:final color) => color,
+        _ => null,
+      };
+      final box = ink.renderObject as RenderBox?;
+      if (color == null || color.a == 0 || box == null || !box.hasSize) {
+        continue;
+      }
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final area = rect.width * rect.height;
+      if (rect.contains(point) && area < smallest) {
+        tone = color;
+        smallest = area;
+      }
+    }
+
+    return tone;
   }
 
   Finder row(String title) => find.widgetWithText(ListTile, title);
@@ -460,6 +494,37 @@ void main() {
   });
 
   group('selecting', () {
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      testWidgets(
+        'GivenAPickedRowInAPlaylist_WhenItIsDrawn_ThenItsToneRunsUnderItsHandle'
+        ' ($name)',
+        (tester) async {
+          await show(tester, roadTrip, theme: theme);
+
+          await hold(tester, row('Bravo'));
+
+          final container = BifrostColors.of(tester.element(row('Bravo')))
+              .container;
+          // Under its title, its menu button and its handle alike: the
+          // handle is part of the row, not something beside it.
+          expect(
+            toneAt(tester, tester.getCenter(find.text('Bravo'))),
+            container,
+          );
+          expect(
+            toneAt(tester, tester.getCenter(moreOf(row('Bravo')))),
+            container,
+          );
+          expect(toneAt(tester, handleOf(tester, 'Bravo')), container);
+          // A row that is not picked has none of it.
+          expect(toneAt(tester, handleOf(tester, 'Alpha')), isNot(container));
+        },
+      );
+    }
+
     testWidgets(
       'GivenASongTwiceInAPlaylist_WhenOneCopyIsHeld_ThenOnlyThatCopyIsTicked',
       (tester) async {

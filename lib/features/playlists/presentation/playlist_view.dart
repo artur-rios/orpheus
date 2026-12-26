@@ -114,6 +114,7 @@ class _Loaded extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final muted = BifrostColors.of(context).muted;
     final present = <AudioFile>[
       for (final entry in playlist.entries)
         if (songs[entry.path] case final song?) song.file,
@@ -139,7 +140,11 @@ class _Loaded extends ConsumerWidget {
       children: [
         Row(
           children: [
-            PlaylistCover(playlist: playlist, side: 96),
+            PlaylistCover(
+              playlist: playlist,
+              side: 96,
+              radius: BifrostRadius.cover,
+            ),
             const SizedBox(width: BifrostSpace.s16),
             Expanded(
               child: Column(
@@ -152,9 +157,7 @@ class _Loaded extends ConsumerWidget {
                             count,
                             formatPlaybackPosition(length),
                           ),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                   ),
                   const SizedBox(height: BifrostSpace.s8),
                   // Wrapping rather than overflowing, for a phone's width
@@ -189,9 +192,7 @@ class _Loaded extends ConsumerWidget {
           const SizedBox(height: BifrostSpace.s16),
           Text(
             l10n.autoPlaylistFallbackNote,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
         ],
         const SizedBox(height: BifrostSpace.s16),
