@@ -1,5 +1,9 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/core/l10n/generated/app_localizations.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/stats/domain/music_stats.dart';
 import 'package:orpheus/features/stats/domain/stats_story.dart';
 import 'package:orpheus/features/stats/domain/story_share.dart';
@@ -93,6 +97,70 @@ void main() {
       expect(find.text('open'), findsOneWidget);
     },
   );
+
+  for (final (name, theme) in [
+    ('light', AppTheme.light),
+    ('dark', AppTheme.dark),
+  ]) {
+    testWidgets(
+      'GivenEveryCardInEitherTheme_WhenTheStoryIsShown_ThenItsButtonsLabelIsReadableOnItsFill'
+      ' ($name)',
+      (tester) async {
+        tester.view.physicalSize = desktopWindow;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: Harness().container,
+            child: MaterialApp(
+              theme: theme,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              builder: (context, built) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(disableAnimations: true),
+                child: built!,
+              ),
+              home: StatsStoryScreen(cards: story),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // The colours the button is drawn in, card by card: its fill and
+        // its label's.
+        final button = find.byType(FilledButton);
+        for (var card = 0; card < story.length; card++) {
+          final fill = tester
+              .widget<Material>(
+                find.descendant(of: button, matching: find.byType(Material)),
+              )
+              .color!;
+          final label = tester
+              .renderObject<RenderParagraph>(
+                find.descendant(of: button, matching: find.byType(Text)),
+              )
+              .text
+              .style!
+              .color!;
+          expect(
+            contrast(label, fill),
+            greaterThanOrEqualTo(4.5),
+            reason: 'card $card',
+          );
+
+          if (card < story.length - 1) {
+            final view = tester.getRect(find.byType(StoryCardView));
+            await tester.tapAt(Offset(view.right - 20, view.center.dy));
+            await tester.pumpAndSettle();
+          }
+        }
+      },
+    );
+  }
 
   testWidgets(
     'GivenADesktopHost_WhenTheStoryIsShown_ThenTheButtonSavesRatherThanShares',
@@ -189,6 +257,16 @@ void main() {
       );
     },
   );
+}
+
+/// The WCAG contrast ratio between two colours.
+double contrast(Color a, Color b) {
+  final first = a.computeLuminance();
+  final second = b.computeLuminance();
+  final lighter = first > second ? first : second;
+  final darker = first > second ? second : first;
+
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 /// Presses the send button and waits for the picture to actually be made.

@@ -69,32 +69,22 @@ void main() {
     },
   );
 
-  for (final (name, theme) in [
-    ('light', AppTheme.light),
-    ('dark', AppTheme.dark),
-  ]) {
-    test(
-      'GivenAnyCardInEitherTheme_WhenItsTextIsDrawn_ThenItIsReadableOnBothEndsOfTheGradient'
-      ' ($name)',
-      () {
-        // The cards turn from the accent of the theme they are opened in,
-        // so both themes' accents, at every hue the rotation reaches.
-        for (var index = 0; index < 360; index++) {
-          final colours = StoryPalette.forCard(index, theme.colorScheme);
+  test(
+    'GivenAnyCardInEitherTheme_WhenItsTextIsDrawn_ThenItIsReadableOnBothEndsOfTheGradient'
+    ' (dark)',
+    () {
+      // The light theme's twin, above: the cards turn from the accent of
+      // the theme they are opened in, and the dark accent is another rose.
+      final dark = AppTheme.dark.colorScheme;
+      for (var index = 0; index < 360; index++) {
+        final colours = StoryPalette.forCard(index, dark);
 
-          expect(contrast(colours.foreground, colours.top), greaterThan(3));
-          expect(contrast(colours.foreground, colours.bottom), greaterThan(7));
-          expect(contrast(colours.muted, colours.bottom), greaterThan(4.5));
-          // The story's button: its label (the card's bottom) on its fill
-          // (the card's text colour).
-          expect(
-            contrast(colours.bottom, colours.foreground),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
-      },
-    );
-  }
+        expect(contrast(colours.foreground, colours.top), greaterThan(3));
+        expect(contrast(colours.foreground, colours.bottom), greaterThan(7));
+        expect(contrast(colours.muted, colours.bottom), greaterThan(4.5));
+      }
+    },
+  );
 
   test(
     'GivenACard_WhenItsGradientIsAsked_ThenItRunsFromItsTopToItsBottom',
