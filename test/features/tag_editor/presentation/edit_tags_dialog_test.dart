@@ -6,6 +6,7 @@ import 'package:orpheus/core/settings/in_memory_settings_store.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/tag_writer.dart';
 import 'package:orpheus/features/library/domain/audio_file.dart';
+import 'package:orpheus/features/library/domain/library_access.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/domain/music_catalog.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
@@ -383,6 +384,35 @@ void main() {
         );
       }
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenWriteAccessRefusedForGoodAtTheDefaultWindow_WhenSaved_ThenTheRefusalAndItsActionAreInTheWindowWithoutScrolling',
+    (tester) async {
+      const window = Size(1280, 820);
+      final harness = harnessFor();
+      harness.access.writeDecision = LibraryAccessDecision.deniedPermanently;
+      await open(tester, harness, window: window);
+
+      // The last field, so the form has scrolled as far as it goes.
+      await tester.enterText(field(AutofillField.genre), 'Alternative');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      final refusal = find.textContaining('needs permission');
+      expectIconBeside(tester, refusal);
+      for (final seen in [refusal, find.text('Open settings')]) {
+        final box = tester.getRect(seen);
+        expect(box.top, greaterThanOrEqualTo(0));
+        expect(box.bottom, lessThanOrEqualTo(window.height));
+        expect(seen.hitTestable(), findsOneWidget);
+      }
+
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      expect(harness.access.openedSettings, isTrue);
     },
   );
 }

@@ -50,9 +50,9 @@ Future<bool> startManyTagEdit(
   final host = Navigator.of(context, rootNavigator: true).context;
   final saved = AppLocalizations.of(context).tagEditManySaved;
 
-  final written = await showDialog<int>(
+  final written = await showBifrostDialogRoute<int>(
     context: context,
-    // A tap beside the form while it writes must not close it.
+    // A tap beside the form must not close it, least of all while it writes.
     barrierDismissible: false,
     builder: (_) => EditManyTagsDialog(entries: entries, label: label),
   );

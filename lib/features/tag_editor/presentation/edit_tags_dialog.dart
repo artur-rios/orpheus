@@ -149,6 +149,12 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
           ],
         ),
       ),
+      // A refused save says so where it is seen without scrolling, above the
+      // Save that was pressed.
+      notice: switch (state.refusal) {
+        final refusal? => TagEditAccessRefusal(refusal: refusal),
+        null => null,
+      },
       actions: _actions(l10n, state, canSave),
     );
   }
@@ -230,10 +236,6 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
             colour: error,
             style: TextStyle(color: error),
           ),
-        ],
-        if (state.refusal case final refusal?) ...[
-          gap,
-          TagEditAccessRefusal(refusal: refusal),
         ],
       ],
     );

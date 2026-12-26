@@ -1,4 +1,5 @@
 import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -98,3 +99,59 @@ void expectIconBeside(
     isTrue,
   );
 }
+
+/// The ways out of a form that are not one of its actions.
+enum FormExit {
+  /// The system's back: the Android button.
+  back,
+
+  /// A full-screen form's close button, in its bar.
+  closeButton,
+
+  /// A tap on the dimmed window around a centred dialog.
+  barrier,
+
+  /// The escape key, on a desktop.
+  escape,
+}
+
+/// The ways out a phone's full-screen form has.
+const List<FormExit> phoneExits = [FormExit.back, FormExit.closeButton];
+
+/// The ways out a desktop's centred dialog has.
+const List<FormExit> desktopExits = [
+  FormExit.back,
+  FormExit.barrier,
+  FormExit.escape,
+];
+
+/// Tries to leave the open form by [exit], and gives it a second to go.
+///
+/// Not settled: a form at work shows a spinner, which never settles.
+Future<void> tryToLeave(WidgetTester tester, FormExit exit) async {
+  switch (exit) {
+    case FormExit.back:
+      await tester.binding.handlePopRoute();
+    case FormExit.closeButton:
+      // Tapped even when it is disabled: a disabled button does nothing.
+      await tester.tap(find.byTooltip('Close'), warnIfMissed: false);
+    case FormExit.barrier:
+      await tester.tapAt(const Offset(4, 4));
+    case FormExit.escape:
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  }
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// Whether the form's close button, on a phone, can be pressed.
+bool closeButtonEnabled(WidgetTester tester) =>
+    tester
+        .widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip('Close'),
+            matching: find.byType(IconButton),
+          ),
+        )
+        .onPressed !=
+    null;

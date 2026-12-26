@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/breakpoints.dart';
 import '../../autofill/domain/autofill_field.dart';
 import '../../autofill/presentation/autofill_field_names.dart';
 import '../../library/domain/music_entry.dart';
 import '../../playback/presentation/music_display_name.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/many_tag_edit_controller.dart';
 import '../application/tag_edit_controller.dart' show UnwritableReason;
 import '../domain/shared_tags.dart';
@@ -21,8 +21,9 @@ import 'tag_edit_messages.dart';
 /// The form the tags several tracks share are edited in at once — an album's,
 /// or an artist's.
 ///
-/// Laid out as [EditTagsDialog] is: a dialog on a wide window, the whole
-/// screen on a phone. Title and track number are left out: one value for
+/// Laid out as [EditTagsDialog] is, by Bifrost's dialog layout: a dialog on a
+/// wide window, a full-screen form on a phone. It must not close while it
+/// writes, so it is opened with `barrierDismissible: false`. Title and track number are left out: one value for
 /// every track would almost always be wrong. Pops the number of files written
 /// once a save is over, and `null` when the owner left before saving.
 class EditManyTagsDialog extends ConsumerStatefulWidget {
@@ -129,7 +130,6 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
     final canSave =
         editing && problems.isEmpty && _changesAnyFile(shared, form);
 
-    final title = Text(l10n.tagEditTitle);
     final subtitle = Text(
       l10n.tagEditManySubtitle(widget.label, widget.entries.length),
       maxLines: 1,
@@ -155,57 +155,41 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
         ),
       ),
     };
-    final actions = _actions(l10n, state, canSave);
+    final saving = state.stage == ManyTagEditStage.saving;
 
-    final Widget dialog;
-    if (Breakpoint.from(context) == Breakpoint.phone) {
-      dialog = Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(leading: const CloseButton(), title: title),
-          body: ListView(
-            padding: const EdgeInsets.all(BifrostSpace.s16),
+    // Not while writing: closing mid-way would hide which files were
+    // written. After a save, back — and on a phone the close button, which
+    // asks as back does — closes as Close does, with the count.
+    final results = state.stage == ManyTagEditStage.results;
+    return PopScope<int>(
+      canPop: !saving && !results,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && results) Navigator.of(context).pop(state.written);
+      },
+      child: BifrostDialogLayout(
+        title: l10n.tagEditTitle,
+        // As wide as Bifrost's dialog lets it be, read or still reading.
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
               subtitle,
               const SizedBox(height: BifrostSpace.s16),
               body,
             ],
           ),
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(BifrostSpace.s8),
-              child: OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: BifrostSpace.s8,
-                children: actions,
-              ),
-            ),
-          ),
         ),
-      );
-    } else {
-      dialog = AlertDialog(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [title, subtitle],
-        ),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(child: body),
-        ),
-        actions: actions,
-      );
-    }
-
-    // Not while writing: closing mid-way would hide which files were
-    // written. After a save, back closes as Close does, with the count.
-    final results = state.stage == ManyTagEditStage.results;
-    return PopScope<int>(
-      canPop: state.stage != ManyTagEditStage.saving && !results,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && results) Navigator.of(context).pop(state.written);
-      },
-      child: dialog,
+        // A refused save says so where it is seen without scrolling, above
+        // the Save that was pressed, however far down the fields go.
+        notice: switch (state.refusal) {
+          final refusal? => TagEditAccessRefusal(refusal: refusal),
+          null => null,
+        },
+        canClose: !saving,
+        actions: _actions(l10n, state, canSave),
+      ),
     );
   }
 
@@ -253,14 +237,24 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
       ],
     );
 
-    Widget song(MusicEntry entry, String why, {TextStyle? style}) => ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(musicTitleOf(entry, l10n)),
-      subtitle: Text(why, style: style),
-    );
+    final error = BifrostColors.of(context).error;
 
-    final error = TextStyle(color: theme.colorScheme.error);
+    // A song that was not written says why beside the error's icon.
+    Widget song(MusicEntry entry, String why, {bool failed = false}) =>
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(musicTitleOf(entry, l10n)),
+          subtitle: failed
+              ? IconBesideText(
+                  text: why,
+                  icon: Icons.error_outline,
+                  colour: error,
+                  iconSize: BifrostSpace.s16,
+                  style: TextStyle(color: error),
+                )
+              : Text(why),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,7 +312,7 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
             song(
               failure.entry,
               writeOutcomeMessage(l10n, failure.outcome),
-              style: error,
+              failed: true,
             ),
           for (final left in state.totalsLeft) ...[
             if (left.totals.contains(AutofillField.trackTotal))
@@ -326,10 +320,6 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
             if (left.totals.contains(AutofillField.discTotal))
               song(left.entry, l10n.tagEditManyDiscTotalLeft),
           ],
-        ],
-        if (state.refusal case final refusal?) ...[
-          gap,
-          TagEditAccessRefusal(refusal: refusal),
         ],
       ],
     );
@@ -415,9 +405,11 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
                 ],
               ),
               if (_coverNotImage)
-                Text(
-                  l10n.tagEditCoverNotImage,
-                  style: TextStyle(color: theme.colorScheme.error),
+                IconBesideText(
+                  text: l10n.tagEditCoverNotImage,
+                  icon: Icons.error_outline,
+                  colour: BifrostColors.of(context).error,
+                  style: TextStyle(color: BifrostColors.of(context).error),
                 ),
             ],
           ),

@@ -7,13 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_scan.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/restore_controller.dart';
 import '../domain/backup.dart';
 import '../domain/restore_plan.dart';
 
-/// The restore: a full-screen dialog on a phone, a dialog on a wide window.
+/// The restore: Bifrost's full-screen form on a phone, a dialog on a wide
+/// window.
 ///
 /// Two stages, as the controller has them. *Your music* first, for a backup
 /// ZIP: the backup's folders and this device's, so the songs in the backup can
@@ -35,7 +36,7 @@ class RestoreScreen extends ConsumerStatefulWidget {
   /// that stage 1 applied stay.
   static Future<void> show(BuildContext context, WidgetRef ref) async {
     final restore = ref.read(restoreControllerProvider.notifier);
-    await showDialog<void>(
+    await showBifrostDialogRoute<void>(
       context: context,
       // Tapping beside the dialog would lose the choices made in it.
       barrierDismissible: false,
@@ -147,47 +148,21 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       ),
     };
 
-    final Widget dialog;
-    if (Breakpoint.from(context) == Breakpoint.phone) {
-      dialog = Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            leading: busy ? null : CloseButton(onPressed: _close),
-            title: Text(title),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.all(BifrostSpace.s16),
-            children: [body],
-          ),
-          bottomNavigationBar: actions.isEmpty
-              ? null
-              : SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(BifrostSpace.s8),
-                    child: OverflowBar(
-                      alignment: MainAxisAlignment.end,
-                      spacing: BifrostSpace.s8,
-                      children: actions,
-                    ),
-                  ),
-                ),
-        ),
-      );
-    } else {
-      dialog = AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(child: body),
-        ),
-        actions: actions,
-      );
-    }
-
     // Not while the library is scanned or the parts are written: leaving then
-    // would hide what was done to the owner's folders and data.
-    return PopScope(canPop: !busy, child: dialog);
+    // would hide what was done to the owner's folders and data. Back and, on
+    // a phone, the close button (which asks as back does) are held by the
+    // scope; the close button is also drawn disabled then.
+    return PopScope(
+      canPop: !busy,
+      child: BifrostDialogLayout(
+        title: title,
+        // As wide as Bifrost's dialog lets it be in every stage: a dialog that
+        // narrowed to a progress bar between stages would jump.
+        content: SizedBox(width: double.maxFinite, child: body),
+        canClose: !busy,
+        actions: actions.isEmpty ? null : actions,
+      ),
+    );
   }
 
   Widget _foldersBody(AppLocalizations l10n, RestoreState state) {
@@ -231,22 +206,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           children: [
             if (folders.isEmpty && state.deviceFolders.isNotEmpty)
               // Taking every folder out leaves nothing to match songs against.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.warning_amber_outlined,
-                    size: 20,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: BifrostSpace.s8),
-                  Expanded(
-                    child: Text(
-                      l10n.restoreFoldersAllRemoved,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
-                ],
+              IconBesideText(
+                text: l10n.restoreFoldersAllRemoved,
+                icon: Icons.warning_amber_outlined,
+                colour: BifrostColors.of(context).error,
+                style: TextStyle(color: BifrostColors.of(context).error),
               )
             else if (folders.isEmpty)
               Text(l10n.restoreDeviceFoldersNone)
@@ -302,11 +266,15 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(switch (state.failure) {
-          NewerBackupVersion() => l10n.restoreFailedNewer,
-          NotABackup() => l10n.restoreFailedNotABackup,
-          null => l10n.restoreFailedUnexpected,
-        }),
+        IconBesideText(
+          text: switch (state.failure) {
+            NewerBackupVersion() => l10n.restoreFailedNewer,
+            NotABackup() => l10n.restoreFailedNotABackup,
+            null => l10n.restoreFailedUnexpected,
+          },
+          icon: Icons.error_outline,
+          colour: BifrostColors.of(context).error,
+        ),
         if (state.foldersChanged) ...[
           const SizedBox(height: BifrostSpace.s16),
           Text(
@@ -331,10 +299,13 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         if (overview != null) _overview(l10n, overview),
         if (state.scanFailed) ...[
           const SizedBox(height: BifrostSpace.s16),
-          Text(
-            l10n.restoreScanFailed,
+          IconBesideText(
+            text: l10n.restoreScanFailed,
+            icon: Icons.error_outline,
+            colour: BifrostColors.of(context).error,
+            iconSize: BifrostSpace.s16,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.error,
+              color: BifrostColors.of(context).error,
             ),
           ),
         ],
@@ -527,32 +498,25 @@ class _PartSection extends ConsumerWidget {
           if (unreadableHere)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: Text(
-                part == RestorePart.playlists
+              child: IconBesideText(
+                text: part == RestorePart.playlists
                     ? l10n.restoreUnreadablePlaylists
                     : l10n.restoreUnreadableHistory,
+                icon: Icons.error_outline,
+                colour: BifrostColors.of(context).error,
+                iconSize: BifrostSpace.s16,
                 style: warning,
               ),
             )
           else if (choice == RestoreChoice.replace)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.warning_amber_outlined,
-                    size: 16,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: BifrostSpace.s4),
-                  Expanded(
-                    child: Text(
-                      _replaces(l10n, part, here ?? 0),
-                      style: warning,
-                    ),
-                  ),
-                ],
+              child: IconBesideText(
+                text: _replaces(l10n, part, here ?? 0),
+                icon: Icons.warning_amber_outlined,
+                colour: BifrostColors.of(context).error,
+                iconSize: BifrostSpace.s16,
+                style: warning,
               ),
             ),
         ],
