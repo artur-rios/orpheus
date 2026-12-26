@@ -837,6 +837,58 @@ void main() {
     }
   }
 
+  // 768, where the bar has room after the badge for its label, and 600 in
+  // Portuguese, where it has none and the label is moved back over the icon.
+  for (final (width, locale) in const [
+    (768.0, Locale('en')),
+    (768.0, Locale('pt', 'BR')),
+    (600.0, Locale('pt', 'BR')),
+  ]) {
+    testWidgets('GivenARunningBatchAt${width.round()}Wide_WhenTheShellIsShown_ThenTheBadgeIsNotDrawnOverTheNextAction'
+        '${locale.languageCode}', (tester) async {
+      final harness = await aRunningBatch();
+
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: Size(width, 900),
+        locale: locale,
+      );
+
+      expect(tester.takeException(), isNull);
+      // The stadium the label is drawn on.
+      final label = tester.getRect(
+        find
+            .ancestor(
+              of: find.descendant(
+                of: find.byType(Badge),
+                matching: find.text('0/2'),
+              ),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final indicator = find.ancestor(
+        of: find.byType(Badge),
+        matching: find.byType(BatchAutofillIndicator),
+      );
+      final next = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.insights_outlined),
+      );
+      expect(label.overlaps(next), isFalse, reason: '$label over $next');
+      expect(label.right, lessThanOrEqualTo(tester.getRect(indicator).right));
+      // Still a whole target.
+      final button = tester.getSize(
+        find.ancestor(
+          of: find.byType(Badge),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(button.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
+      expect(button.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
+    });
+  }
+
   testWidgets(
     'GivenNoBatchAt600Wide_WhenTheShellIsShownInPortuguese_ThenTheTitleIsWhole',
     (tester) async {

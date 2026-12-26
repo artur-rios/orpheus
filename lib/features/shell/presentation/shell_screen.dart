@@ -210,6 +210,7 @@ class _BarActions extends ConsumerWidget {
 
                 var sentence = false;
                 var indicator = 0.0;
+                var badgeRoom = 0.0;
                 if (batch.showsIndicator) {
                   if (breakpoint
                       case Breakpoint.medium || Breakpoint.expanded) {
@@ -219,9 +220,18 @@ class _BarActions extends ConsumerWidget {
                     );
                     sentence =
                         available - buttons - width >= compactSearchWidth;
-                    indicator = sentence ? width : BifrostSizes.minTarget;
-                  } else {
-                    indicator = BifrostSizes.minTarget;
+                    indicator = width;
+                  }
+                  if (!sentence) {
+                    // The badge's whole target, and room after it for its
+                    // label where the field is above its floor: never
+                    // taken from the title, or the field below its floor.
+                    const target = BifrostSizes.minTarget;
+                    badgeRoom = min(
+                      BatchAutofillIndicator.badgeOverhang(context, batch),
+                      max(0.0, available - buttons - target - floor),
+                    );
+                    indicator = target + badgeRoom;
                   }
                 }
                 final field = (available - buttons - indicator).clamp(
@@ -238,7 +248,10 @@ class _BarActions extends ConsumerWidget {
                     // A batch autofill outlives its screen: this is the way
                     // back to it for as long as it runs or waits for the
                     // owner.
-                    BatchAutofillIndicator(showsSentence: sentence),
+                    BatchAutofillIndicator(
+                      showsSentence: sentence,
+                      badgeRoom: badgeRoom,
+                    ),
                     stats,
                     preferences,
                   ],
