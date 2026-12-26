@@ -69,42 +69,24 @@ class LyricsPanel extends ConsumerWidget {
 /// to come from rather than only that there are none — and it says the other
 /// half too, because "no lyrics" in a music player usually means "not
 /// downloaded yet" and here it never will.
+///
+/// Bifrost's empty state, centred in the sleeve's room; where the text is
+/// too large for that room, it scrolls within it rather than spilling out.
 class _NoLyrics extends StatelessWidget {
   const _NoLyrics();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.lyrics_outlined,
-                size: BifrostSpace.s32,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: BifrostSpace.s16),
-              Text(
-                l10n.lyricsNone,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: BifrostSpace.s8),
-              Text(
-                l10n.lyricsWhereTheyComeFrom,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (context, room) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: room.maxHeight),
+          child: BifrostEmptyState(
+            icon: Icons.lyrics_outlined,
+            title: l10n.lyricsNone,
+            message: l10n.lyricsWhereTheyComeFrom,
           ),
         ),
       ),
@@ -243,7 +225,7 @@ class _LyricLinesState extends State<_LyricLines> {
                   l10n.lyricsNotSynced,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: BifrostColors.of(context).muted,
                   ),
                 ),
               ),
@@ -283,13 +265,15 @@ class _Line extends StatelessWidget {
     // instead of leaving the last line lit.
     if (line.text.isEmpty) return const SizedBox(height: BifrostSpace.s24);
 
+    // The line being sung in the accent and heavier, the others muted: the
+    // accent is the one thing on the sheet that says "now".
     final style = isActive
         ? theme.textTheme.titleMedium?.copyWith(
             color: theme.colorScheme.primary,
             fontWeight: FontWeight.w600,
           )
         : theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: BifrostColors.of(context).muted,
           );
 
     return InkWell(
