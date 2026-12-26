@@ -27,7 +27,7 @@ dependencies:
     git:
       url: https://github.com/artur-rios/bifrost.git
       path: packages/bifrost_ui
-      ref: d2bbecc193e600085083ddfb613553bf2293019e # 0.3.0 once it is tagged
+      ref: de2a5cdcefa7cbf29311bd94f610d058808262fc # 0.3.0 once it is tagged
 
   # Composition root and state management. The same choice the Alexandria UI
   # made, for the same reason: the player outlives the screen that started it,
