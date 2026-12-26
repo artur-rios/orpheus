@@ -27,6 +27,7 @@ class LibraryFoldersView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
     final folders = ref.watch(libraryFoldersControllerProvider);
     final scan = ref.watch(scanControllerProvider);
     final library = ref.watch(musicLibraryControllerProvider).value;
@@ -42,9 +43,7 @@ class LibraryFoldersView extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s16),
             child: Text(
               l10n.foldersEmpty,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: colours.muted),
             ),
           )
         else
@@ -73,9 +72,7 @@ class LibraryFoldersView extends ConsumerWidget {
         const SizedBox(height: BifrostSpace.s4),
         Text(
           l10n.scanTracksFound(library?.entries.length ?? 0),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: theme.textTheme.bodyMedium?.copyWith(color: colours.muted),
         ),
 
         if (scan.report case final report?) ...[
@@ -87,18 +84,17 @@ class LibraryFoldersView extends ConsumerWidget {
               report.updated,
               report.removed,
             ),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: colours.muted),
           ),
           for (final folder in report.unreachableFolders)
             Padding(
               padding: const EdgeInsets.only(top: BifrostSpace.s4),
-              child: Text(
-                l10n.scanUnreachable(folder),
+              child: _FailureLine(
+                text: l10n.scanUnreachable(folder),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+                  color: colours.error,
                 ),
+                iconSize: BifrostSpace.s16,
               ),
             ),
           // Only where a folder actually failed. An owner whose music is
@@ -231,6 +227,8 @@ class _ScanFailure extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Card(
+      // The error's own tint, as the scan strip's and the playback bar's
+      // notices have it.
       color: theme.colorScheme.errorContainer,
       margin: const EdgeInsets.only(bottom: BifrostSpace.s16),
       child: Padding(
@@ -238,11 +236,12 @@ class _ScanFailure extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              failure.localizedMessage(l10n),
+            _FailureLine(
+              text: failure.localizedMessage(l10n),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
+              iconSize: BifrostSpace.s20,
             ),
             // The settings screen is the only way out of a permission the
             // system will no longer ask about, so it is offered exactly there
@@ -293,8 +292,8 @@ class _EveryFolderOffer extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    // The theme's card: a step off the page, by tone.
     return Card(
-      color: theme.colorScheme.surfaceContainerHigh,
       margin: const EdgeInsets.only(top: BifrostSpace.s16),
       child: Padding(
         padding: const EdgeInsets.all(BifrostSpace.s16),
@@ -309,7 +308,7 @@ class _EveryFolderOffer extends ConsumerWidget {
             Text(
               l10n.foldersEveryFolderBody,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: BifrostColors.of(context).muted,
               ),
             ),
             const SizedBox(height: BifrostSpace.s8),
@@ -373,8 +372,8 @@ class _EveryFolderAlreadyGranted extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    // The theme's card: a step off the page, by tone.
     return Card(
-      color: theme.colorScheme.surfaceContainerHigh,
       margin: const EdgeInsets.only(top: BifrostSpace.s16),
       child: Padding(
         padding: const EdgeInsets.all(BifrostSpace.s16),
@@ -389,7 +388,7 @@ class _EveryFolderAlreadyGranted extends ConsumerWidget {
             Text(
               l10n.foldersEveryFolderGrantedBody,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: BifrostColors.of(context).muted,
               ),
             ),
           ],
@@ -419,7 +418,7 @@ class _Unreadable extends StatelessWidget {
       title: Text(
         l10n.scanUnreadable(paths.length),
         style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+          color: BifrostColors.of(context).muted,
         ),
       ),
       children: [
@@ -431,6 +430,51 @@ class _Unreadable extends StatelessWidget {
               child: SelectableText(path, style: theme.textTheme.bodySmall),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Words that report a failure, with the error icon before them: a failure
+/// is never told by colour alone.
+///
+/// The icon is centred on the words' first line, however the text is
+/// scaled, and is not read out: the words already say it.
+class _FailureLine extends StatelessWidget {
+  const _FailureLine({
+    required this.text,
+    required this.style,
+    required this.iconSize,
+  });
+
+  final String text;
+  final TextStyle? style;
+
+  /// How large the icon is beside words of [style].
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = DefaultTextStyle.of(context).style.merge(style);
+    final fontSize = drawn.fontSize ?? iconSize;
+    final line =
+        MediaQuery.textScalerOf(context).scale(fontSize) * (drawn.height ?? 1);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: SizedBox(
+            height: line < iconSize ? iconSize : line,
+            child: Icon(
+              Icons.error_outline,
+              size: iconSize,
+              color: BifrostColors.of(context).error,
+            ),
+          ),
+        ),
+        const SizedBox(width: BifrostSpace.s8),
+        Expanded(child: Text(text, style: style)),
       ],
     );
   }

@@ -1,6 +1,8 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/l10n/generated/app_localizations.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
 import 'package:orpheus/features/library/domain/library_access.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
@@ -274,6 +276,119 @@ void main() {
       // And not the offer, which has nothing left to offer.
       expect(find.text('Allow all files'), findsNothing);
     },
+  );
+
+  /// Asserts that [words] carry the error icon beside them, before them on
+  /// their line and unread by a screen reader, which reads the words.
+  void expectIconBeside(WidgetTester tester, Finder words) {
+    final line = find.ancestor(of: words, matching: find.byType(Row)).first;
+    final icon = find.descendant(
+      of: line,
+      matching: find.byIcon(Icons.error_outline),
+    );
+    expect(icon, findsOneWidget);
+
+    final iconBox = tester.getRect(icon);
+    final wordsBox = tester.getRect(words);
+    expect(iconBox.right, lessThanOrEqualTo(wordsBox.left));
+    // On the words' first line, not floating beside a paragraph.
+    expect(iconBox.top, lessThan(wordsBox.top + iconBox.height));
+    expect(
+      tester
+          .widget<ExcludeSemantics>(
+            find
+                .ancestor(of: icon, matching: find.byType(ExcludeSemantics))
+                .first,
+          )
+          .excluding,
+      isTrue,
+    );
+  }
+
+  testWidgets(
+    'GivenAFolderThatCouldNotBeRead_WhenTheReportIsDrawn_ThenItCarriesAnIconBesideItsWords',
+    (tester) async {
+      // A failure is never told by colour alone.
+      final harness = Harness(
+        scanner: ScriptedScanner([
+          ScanCompleted(
+            catalog: MusicCatalog.empty,
+            report: const ScanReport(
+              tracks: 0,
+              added: 0,
+              removed: 0,
+              reused: 0,
+              unreachableFolders: ['/music'],
+            ),
+          ),
+        ]),
+        settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+      );
+      await harness.read(scanControllerProvider.notifier).scan();
+
+      await tester.pumpHarness(harness, view());
+
+      expectIconBeside(tester, find.text('This folder was not there: /music'));
+    },
+  );
+
+  testWidgets(
+    'GivenAScanThatCouldNotRun_WhenTheScreenIsDrawn_ThenItsCardCarriesAnIconBesideItsWords',
+    (tester) async {
+      final harness = Harness(
+        access: FakeLibraryAccess(LibraryAccessDecision.denied),
+        settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+      );
+      await harness.read(scanControllerProvider.notifier).scan();
+
+      await tester.pumpHarness(harness, view());
+
+      final words = find.descendant(
+        of: find.byType(Card),
+        matching: find.text(
+          lookupAppLocalizations(const Locale('en')).failurePermissionDenied,
+        ),
+      );
+      expect(words, findsOneWidget);
+      expectIconBeside(tester, words);
+    },
+  );
+
+  testWidgets(
+    'GivenTheAndroidPermissionCard_WhenItIsDrawn_ThenItsButtonIsAtLeast48High',
+    (tester) async {
+      final harness = Harness(
+        access: FakeLibraryAccess()
+          ..readsEverything = false
+          ..grantsEverything = true,
+        platform: const FakeHostPlatform(isAndroid: true, isLinux: false),
+        scanner: ScriptedScanner([
+          ScanCompleted(
+            catalog: MusicCatalog.empty,
+            report: const ScanReport(
+              tracks: 0,
+              added: 0,
+              removed: 0,
+              reused: 0,
+              unreachableFolders: ['/storage/1A2B-3C4D/Music'],
+            ),
+          ),
+        ]),
+        settings: InMemorySettingsStore(
+          libraryFolders: const ['/storage/1A2B-3C4D/Music'],
+        ),
+      );
+      await harness.read(scanControllerProvider.notifier).scan();
+
+      await tester.pumpHarness(harness, view(), window: phoneWindow);
+
+      final button = tester.getSize(
+        find.widgetWithText(FilledButton, 'Allow all files'),
+      );
+      expect(button.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
+      expect(button.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets(
