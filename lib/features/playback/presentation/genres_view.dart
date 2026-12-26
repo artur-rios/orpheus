@@ -123,7 +123,10 @@ class _GenreList extends ConsumerWidget {
         return _GenreMenu(
           genre: genre,
           builder: (context, menu) => ListTile(
-            title: Text(name),
+            // Two lines before it is cut, the second only where the name
+            // needs it, as an artist's: on a phone the three buttons beside
+            // it leave a name a few letters on one.
+            title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
             // The count alone where any length is unknown: a total that skipped
             // the tracks it could not measure would be a number nobody can read.
             subtitle: Text(
