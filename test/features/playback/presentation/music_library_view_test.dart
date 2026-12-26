@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -6,10 +10,13 @@ import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/presentation/autofill_screen.dart';
 import 'package:orpheus/features/playback/domain/music_layout.dart';
 import 'package:orpheus/features/playback/domain/playback_queue.dart';
+import 'package:orpheus/features/playback/presentation/album_art.dart';
 import 'package:orpheus/features/playback/presentation/letter_bar.dart';
 import 'package:orpheus/features/playback/presentation/music_library_view.dart';
 import 'package:orpheus/features/playback/presentation/music_rows.dart';
 import 'package:orpheus/features/shell/domain/shell_destination.dart';
+import 'package:orpheus/features/shell/presentation/async_state_view.dart';
+import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_many_tags_dialog.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_tags_dialog.dart';
 
@@ -589,6 +596,55 @@ void main() {
     );
 
     testWidgets(
+      'GivenNamesOfTwoHeightsOnAPhone_WhenALetterIsTapped_ThenTheListJumpsToTheFirstArtistUnderIt',
+      (tester) async {
+        // Long names, on two lines, before M; short ones, on one, from M
+        // on: the rows above M are taller than the list's average row.
+        final names = [
+          for (final letter in letters)
+            for (final n in ['a', 'b', 'c', 'd'])
+              letter.compareTo('M') < 0
+                  ? '$letter$n with a longer name'
+                  : '$letter$n',
+        ];
+        final harness = Harness(
+          library: [
+            for (final (i, name) in names.indexed)
+              entry(id: '$i', title: 'Song $i', artist: name, album: 'R $i'),
+          ],
+        );
+        await tester.pumpHarness(harness, area(), window: const Size(360, 800));
+        // From the end, where the list knows its whole length.
+        await tester.drag(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
+          const Offset(0, -20000),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(letter('M'));
+        await tester.pumpAndSettle();
+
+        final viewport = tester.getRect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
+        );
+        final first = find.ancestor(
+          of: find.text('Ma'),
+          matching: find.byType(ListTile),
+        );
+        expect(tester.getRect(first).top, closeTo(viewport.top, 0.5));
+        expect(find.text('Ld with a longer name').hitTestable(), findsNothing);
+      },
+    );
+
+    testWidgets(
       'GivenNoArtistUnderALetter_WhenThatLetterIsTapped_ThenTheListStaysWhereItIs',
       (tester) async {
         final harness = Harness(library: long);
@@ -614,6 +670,230 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(LetterBar), findsNothing);
+      },
+    );
+  });
+
+  group('the states and the look', () {
+    testWidgets(
+      'GivenTheLibraryIsLoading_WhenTheAreaIsDrawn_ThenBifrostsStateViewShows',
+      (tester) async {
+        final harness = Harness(library: library);
+        await tester.pumpHarness(harness, area());
+
+        // A reload, held: the list gives way to the loading state.
+        final gate = harness.catalogs.readGate = Completer<void>();
+        addTearDown(() => gate.isCompleted ? null : gate.complete());
+        harness.container.invalidate(
+          musicLibraryControllerProvider,
+          asReload: true,
+        );
+        await tester.pump();
+
+        expect(find.byType(BifrostLoadingState), findsOneWidget);
+        // Announced as it was, and not written on screen.
+        expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+        expect(find.text('Loading'), findsNothing);
+        gate.complete();
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'GivenTheLibraryFailed_WhenTheAreaIsDrawn_ThenTheAppsFailureViewShowsDrawnFromTokens',
+      (tester) async {
+        // A sentence and a retry, with no title: not what Bifrost's error
+        // state carries, so the app's own view stays.
+        final harness = Harness(library: library);
+        harness.catalogs.failOnRead = true;
+
+        await tester.pumpHarness(harness, area());
+
+        expect(find.byType(ShellFailureView), findsOneWidget);
+        expect(find.byType(BifrostErrorState), findsNothing);
+        final colours = BifrostColors.of(
+          tester.element(find.byType(ShellFailureView)),
+        );
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.error_outline)).color,
+          colours.error,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ShellFailureView),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is ConstrainedBox &&
+                  widget.constraints.maxWidth == BifrostSizes.formMax,
+            ),
+          ),
+          findsOneWidget,
+        );
+        // Spaced as Bifrost's own states are.
+        final icon = tester.getRect(find.byIcon(Icons.error_outline));
+        final message = tester.getRect(find.text('Something went wrong.'));
+        final retry = tester.getRect(
+          find.widgetWithText(FilledButton, 'Try again'),
+        );
+        expect(message.top - icon.bottom, BifrostSpace.s12);
+        expect(retry.top - message.bottom, BifrostSpace.s16);
+      },
+    );
+
+    testWidgets(
+      'GivenTheLibraryIsEmpty_WhenTheAreaIsDrawn_ThenBifrostsStateViewShows',
+      (tester) async {
+        final harness = Harness();
+
+        await tester.pumpHarness(harness, area());
+
+        final state = tester.widget<BifrostEmptyState>(
+          find.byType(BifrostEmptyState),
+        );
+        expect(state.title, 'Your library is empty.');
+        expect(
+          state.message,
+          'Add the folder your music is in, and Orpheus will read it.',
+        );
+        expect(state.icon, Icons.library_music_outlined);
+        expect(
+          find.descendant(
+            of: find.byType(BifrostEmptyState),
+            matching: find.widgetWithText(FilledButton, 'Add a folder'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    for (final (locale, add) in const [
+      (Locale('en'), 'Add a folder'),
+      (Locale('pt', 'BR'), 'Adicionar uma pasta'),
+    ]) {
+      testWidgets(
+        'GivenAnEmptyLibraryOnASmallPhoneWithLargeText_WhenTheAreaIsDrawn_ThenNothingOverflows ($locale)',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final harness = Harness();
+
+          await tester.pumpHarness(
+            harness,
+            const ShellScreen(),
+            window: const Size(360, 640),
+            locale: locale,
+          );
+
+          expect(tester.takeException(), isNull);
+          // What does not fit scrolls, its way to the folders included.
+          await tester.ensureVisible(find.text(add));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(add));
+          await tester.pumpAndSettle();
+          expect(
+            harness.read(shellControllerProvider),
+            ShellDestination.folders,
+          );
+        },
+      );
+    }
+
+    testWidgets(
+      'GivenAGridOfRecords_WhenItIsDrawn_ThenEachCoverHasBifrostsCoverCorner',
+      (tester) async {
+        final harness = Harness(library: library);
+        await tester.pumpHarness(harness, area());
+        await tester.tap(find.text('Albums'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.grid_view_outlined));
+        await tester.pumpAndSettle();
+
+        final covers = find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(AlbumArt),
+        );
+        expect(covers, findsNWidgets(3));
+        for (final cover in covers.evaluate()) {
+          expect(
+            tester
+                .widget<ClipRRect>(
+                  find.descendant(
+                    of: find.byWidget(cover.widget),
+                    matching: find.byType(ClipRRect),
+                  ),
+                )
+                .borderRadius,
+            BorderRadius.circular(BifrostRadius.cover),
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'GivenALongArtistNameOnAPhone_WhenTheRowsAreDrawn_ThenItTakesTwoLinesBeforeItIsCut',
+      (tester) async {
+        final harness = Harness(
+          library: [
+            entry(id: '1', title: 'One', artist: 'Ash', album: 'Short'),
+            entry(
+              id: '2',
+              title: 'Two',
+              artist: 'Harbour Lights Orchestra',
+              album: 'Long',
+            ),
+          ],
+        );
+
+        await tester.pumpHarness(harness, area(), window: const Size(360, 800));
+
+        RenderParagraph name(String text) =>
+            tester.renderObject<RenderParagraph>(find.text(text));
+        Finder row(String text) =>
+            find.ancestor(of: find.text(text), matching: find.byType(ListTile));
+        final short = name('Ash');
+        final long = name('Harbour Lights Orchestra');
+        // The short name on one line, the long one on two and then cut.
+        expect(short.didExceedMaxLines, isFalse);
+        expect(long.size.height, closeTo(short.size.height * 2, 0.5));
+        expect(long.didExceedMaxLines, isTrue);
+        // Its row grows for it, and the buttons stay centred on each row.
+        expect(
+          tester.getSize(row('Harbour Lights Orchestra')).height,
+          greaterThan(tester.getSize(row('Ash')).height),
+        );
+        for (final text in ['Ash', 'Harbour Lights Orchestra']) {
+          final tile = tester.getRect(row(text));
+          for (final icon in [
+            Icons.play_arrow,
+            Icons.shuffle,
+            Icons.more_vert,
+          ]) {
+            expect(
+              tester
+                  .getCenter(
+                    find.descendant(of: row(text), matching: find.byIcon(icon)),
+                  )
+                  .dy,
+              closeTo(tile.center.dy, 0.5),
+              reason: '$icon on the row of $text',
+            );
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'GivenAnAndroidPhone_WhenTheRowsAreDrawn_ThenEveryButtonIsAWholeTarget',
+      (tester) async {
+        final harness = Harness(library: library);
+
+        await tester.pumpHarness(harness, area(), window: const Size(360, 800));
+
+        for (final button in find.byType(IconButton).evaluate()) {
+          final size = tester.getSize(find.byWidget(button.widget));
+          expect(size.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
+          expect(size.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
+        }
       },
     );
   });

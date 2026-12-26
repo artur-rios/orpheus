@@ -84,48 +84,23 @@ class MusicLibraryEmpty extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.library_music_outlined,
-                size: BifrostSpace.s40,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: BifrostSpace.s16),
-              Text(
-                l10n.musicEmpty,
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: BifrostSpace.s8),
-              Text(
-                l10n.musicEmptyHint,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: BifrostSpace.s24),
-              // The empty state is where an owner actually is when they need
-              // the folders screen, so it takes them there rather than telling
-              // them where to look for it.
-              FilledButton.icon(
-                onPressed: () => ref
-                    .read(shellControllerProvider.notifier)
-                    .go(ShellDestination.folders),
-                icon: const Icon(Icons.folder_open_outlined),
-                label: Text(l10n.foldersAdd),
-              ),
-            ],
-          ),
+    // Scrolling where it is taller than its room: on a small phone with
+    // large text, the controls above it leave less than it needs.
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.library_music_outlined,
+        title: l10n.musicEmpty,
+        message: l10n.musicEmptyHint,
+        // The empty state is where an owner actually is when they need the
+        // folders screen, so it takes them there rather than telling them
+        // where to look for it.
+        action: FilledButton.icon(
+          onPressed: () => ref
+              .read(shellControllerProvider.notifier)
+              .go(ShellDestination.folders),
+          icon: const Icon(Icons.folder_open_outlined),
+          label: Text(l10n.foldersAdd),
         ),
       ),
     );

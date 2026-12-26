@@ -1085,6 +1085,29 @@ void main() {
     },
   );
 
+  for (final width in [411.0, 768.0, 1440.0]) {
+    testWidgets(
+      'GivenTheMusicArea_WhenTheShellIsShownAt${width.round()}_ThenItsControlsStart16UnderTheBar',
+      (tester) async {
+        final harness = Harness(
+          library: [entry(id: '1', title: 'One', artist: 'Ash', album: 'A')],
+        );
+
+        await tester.pumpHarness(
+          harness,
+          const ShellScreen(),
+          window: Size(width, 900),
+        );
+
+        expect(
+          tester.getRect(find.byType(MusicLibraryView)).top -
+              tester.getRect(find.byType(AppBar)).bottom,
+          BifrostSpace.s16,
+        );
+      },
+    );
+  }
+
   for (final window in [phoneWindow, defaultWindow]) {
     testWidgets(
       'GivenAScanAndASongPlaying_WhenTheFooterIsDrawn_ThenItsTwoRowsShareOneStartEdge${window.width.round()}',

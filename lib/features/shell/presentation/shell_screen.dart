@@ -403,14 +403,16 @@ class _Content extends ConsumerWidget {
     // are what the content area shows.
     final searching = isSearchable(ref.watch(searchTermProvider));
 
-    // On the page inset, where the bar's title starts, and under the bar by
-    // the same: not above the panel's bottom edge, which a list runs to (each
-    // keeps its own end padding, `pageEndPadding`, so its last row clears
-    // it).
+    // On the page inset at the sides, where the bar's title starts. Under
+    // the bar by 16, not by the inset: the display toolbar is already 96
+    // high, and its 40 again at 1440 left a hole between the title and the
+    // page's first control. Not above the panel's bottom edge, which a list
+    // runs to (each keeps its own end padding, `pageEndPadding`, so its last
+    // row clears it).
     final inset = context.bifrostPageInset;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(inset, inset, inset, 0),
+      padding: EdgeInsets.fromLTRB(inset, BifrostSpace.s16, inset, 0),
       child: switch (destination) {
         // An empty term is not a search, and the library is already what an
         // absent search shows. The folders area is exempt: it lists folders,

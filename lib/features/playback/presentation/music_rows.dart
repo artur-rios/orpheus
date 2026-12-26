@@ -125,12 +125,14 @@ class _GroupRows extends ConsumerWidget {
           kind: kind,
           builder: (context, menu) => ListTile(
             leading: _GroupArt(group: group, kind: kind, side: 44),
-            // One line apiece, so every row is the same height: a long name
-            // wrapping onto a second line would make one row taller than the
-            // rest, and the letter bar's jump relies on them all matching.
+            // Two lines before it is cut, the second only where the name
+            // needs it: on a phone, the three buttons beside it leave a
+            // name a few letters on one. The row grows for it, its buttons
+            // stay centred on it, and the letter bar settles its jump on
+            // the row whatever height the rows above it are.
             title: Text(
               musicGroupName(group, l10n, kind: kind),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
@@ -187,6 +189,7 @@ class _GroupGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final muted = BifrostColors.of(context).muted;
     final controller = musicNavigatorOf(context, ref);
 
     return GridView.builder(
@@ -251,9 +254,7 @@ class _GroupGrid extends ConsumerWidget {
                       kind == MusicGroupKind.album
                           ? artist ?? l10n.musicUnknownArtist
                           : l10n.musicTrackCount(group.entries.length),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -295,7 +296,12 @@ class _GroupArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final coverId = _coverOf(group);
-    final art = AlbumArt(coverId: coverId, side: side);
+    // Bifrost's cover corner, in the rows and on the tiles alike.
+    final art = AlbumArt(
+      coverId: coverId,
+      side: side,
+      radius: BifrostRadius.cover,
+    );
 
     return kind == MusicGroupKind.artist ? ClipOval(child: art) : art;
   }
@@ -752,11 +758,14 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
 
     if (entries.isEmpty && widget.emptyMessage != null) {
       return Center(
-        child: Text(
-          widget.emptyMessage!,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.all(BifrostSpace.s24),
+          child: Text(
+            widget.emptyMessage!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: BifrostColors.of(context).muted,
+            ),
           ),
         ),
       );
@@ -812,12 +821,17 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
                     child: Text(
                       entry.metadata.track?.toString() ?? '',
                       textAlign: TextAlign.end,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      // A list tile's leading text: the small style, muted.
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: BifrostColors.of(context).muted,
                       ),
                     ),
                   )
-                : AlbumArt(coverId: entry.metadata.coverId, side: 44),
+                : AlbumArt(
+                    coverId: entry.metadata.coverId,
+                    side: 44,
+                    radius: BifrostRadius.cover,
+                  ),
             onTap: () => _tap(entry, selecting: selecting),
             // Touch and hold picks songs; the song's own menu is on
             // its ⋮ button and a right-click.
@@ -957,7 +971,7 @@ class SongTile extends StatelessWidget {
           : Text(
               formatPlaybackPosition(length),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: faded ?? theme.colorScheme.onSurfaceVariant,
+                color: faded ?? BifrostColors.of(context).muted,
               ),
             ),
       onTap: onTap,

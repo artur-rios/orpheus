@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,6 +232,62 @@ void main() {
       expect(find.byTooltip('Editar tags…'), findsOneWidget);
       expect(find.byTooltip('Adicionar à playlist…'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Editar tags…'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GivenSongsAreSelected_WhenTheRowsAreDrawn_ThenASelectedRowIsToldByMoreThanColour',
+    (tester) async {
+      await songs(tester);
+
+      await hold(tester, 'Bravo');
+
+      Checkbox box(String title) => tester.widget<Checkbox>(
+        find.descendant(of: row(title), matching: find.byType(Checkbox)),
+      );
+      final colours = BifrostColors.of(tester.element(row('Bravo')));
+      // Its box is ticked, and its tone is Bifrost's container.
+      expect(box('Bravo').value, isTrue);
+      expect(tester.widget<ListTile>(row('Bravo')).selected, isTrue);
+      expect(
+        tester.widget<ListTile>(row('Bravo')).selectedTileColor ??
+            ListTileTheme.of(tester.element(row('Bravo'))).selectedTileColor,
+        colours.container,
+      );
+      expect(box('Alpha').value, isFalse);
+      expect(tester.widget<ListTile>(row('Alpha')).selected, isFalse);
+    },
+  );
+
+  testWidgets(
+    'GivenASelectionOnASmallPhoneWithLargeText_WhenTheBarShows_ThenNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = Harness(library: [a, b, c, d]);
+      await tester.pumpHarness(harness, area(), window: const Size(360, 640));
+      await tester.tap(find.text('Songs'));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(row('Bravo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Select all'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('4 selected'), findsOneWidget);
+      for (final tooltip in [
+        'Stop selecting',
+        'Edit tags…',
+        'Add to playlist…',
+      ]) {
+        final button = find.byTooltip(tooltip);
+        expect(button, findsOneWidget, reason: tooltip);
+        expect(
+          tester.getSize(button).height,
+          greaterThanOrEqualTo(BifrostSizes.minTarget),
+        );
+      }
     },
   );
 

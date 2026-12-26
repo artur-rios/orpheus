@@ -71,14 +71,14 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
 
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: colours.container,
       child: Icon(
         Icons.album_outlined,
         size: side * 0.42,
-        color: theme.colorScheme.onSurfaceVariant,
+        color: colours.muted,
       ),
     );
   }
