@@ -77,8 +77,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/bifrost_ui"
-      ref: "267682fc80fa4ce3937380bafbe48196abeba87f"
-      resolved-ref: "267682fc80fa4ce3937380bafbe48196abeba87f"
+      ref: "041801f6cb85d1c0abeb7b2a211b1993b3660911"
+      resolved-ref: "041801f6cb85d1c0abeb7b2a211b1993b3660911"
       url: "https://github.com/artur-rios/bifrost.git"
     source: git
     version: "0.2.0"
