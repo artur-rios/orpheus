@@ -86,16 +86,24 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
       },
     ];
 
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, in a page's form (the display title and the taller
+    // toolbar from the medium class up, on the page inset), and the page's
+    // inset around its list.
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.autofillBatchTitle)),
+      backgroundColor: BifrostColors.of(context).background,
+      appBar: bifrostPageBar(
+        context,
+        AppBar(title: Text(l10n.autofillBatchTitle)),
+      ),
       body: ListView.builder(
-        padding: const EdgeInsets.all(BifrostSpace.s16),
+        padding: EdgeInsets.all(context.bifrostPageInset),
         itemCount: items.length,
         itemBuilder: (context, index) => items[index](context),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s16),
+          padding: autofillBarPadding(context),
           child: switch (state.stage) {
             BatchStage.running => Row(
               spacing: BifrostSpace.s8,
@@ -207,9 +215,11 @@ class _Progress extends StatelessWidget {
         _Counts(state: state),
         if (state.stage == BatchStage.paused) ...[
           const SizedBox(height: BifrostSpace.s16),
-          Text(
-            l10n.autofillBatchPaused,
-            style: TextStyle(color: theme.colorScheme.error),
+          AutofillNotice(
+            text: l10n.autofillBatchPaused,
+            icon: Icons.error_outline,
+            colour: BifrostColors.of(context).error,
+            style: TextStyle(color: BifrostColors.of(context).error),
           ),
         ],
       ],
@@ -404,9 +414,8 @@ class _NeedYouRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final colours = BifrostColors.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: colours.muted);
     final artist = _artistOf(outcome.unit);
     final release = outcome.release;
     final doubt = outcome.doubt;
@@ -426,13 +435,22 @@ class _NeedYouRow extends StatelessWidget {
                 Flexible(child: Text(_describe(release))),
               ],
             ),
-          if (doubt != null) Text(doubtReasonName(doubt, l10n), style: muted),
+          // Why it waits for the owner, after the warning's icon: the
+          // section says it needs them, and the row carries it too.
+          if (doubt != null)
+            AutofillNotice(
+              text: doubtReasonName(doubt, l10n),
+              style: muted,
+              icon: Icons.warning_amber,
+              colour: colours.warning,
+              iconSize: BifrostSpace.s16,
+            ),
           if (outcome.coverUnavailable)
             Text(l10n.autofillCoverUnavailable, style: muted),
         ],
       ),
       trailing: outcome.reviewed
-          ? Icon(Icons.check_circle_outline, color: theme.colorScheme.primary)
+          ? Icon(Icons.check_circle_outline, color: colours.accent)
           : const Icon(Icons.chevron_right),
     );
   }
@@ -490,7 +508,7 @@ class _ProblemRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
     final artist = _artistOf(outcome.unit);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
@@ -10,6 +11,7 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_access.dart';
 import '../../library/domain/music_entry.dart';
+import '../../shell/presentation/async_state_view.dart';
 import '../application/autofill_controller.dart';
 import '../domain/autofill_field.dart';
 import '../domain/metadata_source.dart';
@@ -98,8 +100,12 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
       if (_query.text != query) _query.text = query;
     });
 
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, in a page's form (the display title and the taller
+    // toolbar from the medium class up, on the page inset).
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.autofillAction)),
+      backgroundColor: BifrostColors.of(context).background,
+      appBar: bifrostPageBar(context, AppBar(title: Text(l10n.autofillAction))),
       body: switch (state.stage) {
         AutofillStage.idle ||
         AutofillStage.searching => _Waiting(text: l10n.autofillSearching),
@@ -119,14 +125,14 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
       bottomNavigationBar: switch (state.stage) {
         AutofillStage.reviewing => _WriteBar(state: state),
         AutofillStage.writing => Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s16),
+          padding: autofillBarPadding(context),
           child: OutlinedButton(
             onPressed: controller.cancel,
             child: Text(l10n.autofillCancel),
           ),
         ),
         AutofillStage.finished => Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s16),
+          padding: autofillBarPadding(context),
           child: FilledButton(
             onPressed: () => Navigator.pop(context),
             child: Text(l10n.autofillClose),
@@ -138,24 +144,29 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
   }
 }
 
+/// The padding of the action at the foot of an autofill page: the page's
+/// inset either side, so the action lines up with the page's text, and the
+/// gap the page keeps above and below it.
+EdgeInsets autofillBarPadding(BuildContext context) => EdgeInsets.symmetric(
+  horizontal: context.bifrostPageInset,
+  vertical: BifrostSpace.s16,
+);
+
+/// Bifrost's loading state, saying what is being waited for.
 class _Waiting extends StatelessWidget {
   const _Waiting({required this.text});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CircularProgressIndicator(),
-        const SizedBox(height: BifrostSpace.s16),
-        Text(text),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ShellStateScroll(child: BifrostLoadingState(label: text));
 }
 
+/// The lookup's failure, with the error's icon and a way to try again.
+///
+/// Drawn as the shell's failure state is: a sentence with no title, which
+/// Bifrost's error state would promote to a heading.
 class _Failed extends StatelessWidget {
   const _Failed({required this.failure, required this.onRetry});
 
@@ -166,19 +177,92 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            failure == MetadataSourceFailure.rateLimited
-                ? l10n.autofillRateLimited
-                : l10n.autofillUnreachable,
+    return ShellStateScroll(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: BifrostSizes.formMax),
+        child: Padding(
+          padding: const EdgeInsets.all(BifrostSpace.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Not read out: the sentence under it says it.
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.error_outline,
+                  color: BifrostColors.of(context).error,
+                ),
+              ),
+              const SizedBox(height: BifrostSpace.s12),
+              Text(
+                failure == MetadataSourceFailure.rateLimited
+                    ? l10n.autofillRateLimited
+                    : l10n.autofillUnreachable,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: BifrostSpace.s16),
+              FilledButton(
+                onPressed: onRetry,
+                child: Text(l10n.autofillTryAgain),
+              ),
+            ],
           ),
-          const SizedBox(height: BifrostSpace.s16),
-          FilledButton(onPressed: onRetry, child: Text(l10n.autofillTryAgain)),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// Words that say a state, with its icon before them in the state's colour,
+/// so the state is not told by colour alone.
+///
+/// The icon is centred on the words' first line, however the text is
+/// scaled, and is not read out: the words already say it.
+class AutofillNotice extends StatelessWidget {
+  /// Creates the notice: [text] in [style], after [icon] drawn in [colour]
+  /// at [iconSize].
+  const AutofillNotice({
+    required this.text,
+    required this.icon,
+    required this.colour,
+    this.style,
+    this.iconSize = BifrostSpace.s20,
+    super.key,
+  });
+
+  /// What it says.
+  final String text;
+
+  /// The words' style, merged over the ambient one.
+  final TextStyle? style;
+
+  /// The state's icon.
+  final IconData icon;
+
+  /// The state's colour, the icon's.
+  final Color colour;
+
+  /// How large the icon is beside words of [style].
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = DefaultTextStyle.of(context).style.merge(style);
+    final line =
+        MediaQuery.textScalerOf(context).scale(drawn.fontSize ?? iconSize) *
+        (drawn.height ?? 1);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: SizedBox(
+            height: math.max(line, iconSize),
+            child: Icon(icon, size: iconSize, color: colour),
+          ),
+        ),
+        const SizedBox(width: BifrostSpace.s8),
+        Expanded(child: Text(text, style: style)),
+      ],
     );
   }
 }
@@ -203,8 +287,9 @@ class _Review extends ConsumerWidget {
     );
     void searchAgain() => unawaited(controller.search(query.text));
 
+    // The page's inset on every side: a pushed page.
     return ListView(
-      padding: const EdgeInsets.all(BifrostSpace.s16),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       children: [
         // On a phone the action has a line of its own under the field, at
         // its edge: beside it, it leaves the field no room for the words,
@@ -357,16 +442,18 @@ class AutofillRefusal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(top: BifrostSpace.s8),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              l10n.autofillAccessRefused,
-              style: TextStyle(color: theme.colorScheme.error),
+            child: AutofillNotice(
+              text: l10n.autofillAccessRefused,
+              icon: Icons.error_outline,
+              colour: colours.error,
+              style: TextStyle(color: colours.error),
             ),
           ),
           if (decision == LibraryAccessDecision.deniedPermanently)
@@ -396,7 +483,7 @@ class _ProposalCard extends ConsumerWidget {
     final controller = ref.read(autofillControllerProvider.notifier);
     final path = proposal.entry.file.path;
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
     final allTicked = proposal.acceptedCount == proposal.changes.length;
 
@@ -408,7 +495,10 @@ class _ProposalCard extends ConsumerWidget {
       null => null,
     };
 
+    // Apart from the next file's: the theme's cards have no margin, and two
+    // that touch read as one with notches in it.
     return Card(
+      margin: const EdgeInsets.only(bottom: BifrostSpace.s8),
       child: Padding(
         padding: const EdgeInsets.all(BifrostSpace.s8),
         child: Column(
@@ -473,7 +563,17 @@ class _ProposalCard extends ConsumerWidget {
                             ),
                             child: Icon(Icons.arrow_forward, size: 14),
                           ),
-                          Flexible(child: Text(_shown(change.after))),
+                          // The value it will take, at the strong weight:
+                          // told from the one it has by more than where it
+                          // sits.
+                          Flexible(
+                            child: Text(
+                              _shown(change.after),
+                              style: TextStyle(
+                                fontWeight: BifrostTypeScale.bodyStrong.weight,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -527,7 +627,7 @@ class _WriteBar extends ConsumerWidget {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(BifrostSpace.s16),
+        padding: autofillBarPadding(context),
         child: FilledButton(
           onPressed: state.acceptedCount == 0
               ? null
@@ -572,7 +672,7 @@ class _Summary extends StatelessWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.all(BifrostSpace.s16),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       children: [
         Text(l10n.autofillWritten(written), style: theme.textTheme.titleMedium),
         for (final MapEntry(key: path, value: outcome) in refused.entries)

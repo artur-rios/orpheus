@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/core/l10n/generated/app_localizations.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/metadata_source.dart';
@@ -147,6 +152,154 @@ void main() {
       expect(find.text('Radiohed'), findsNWidgets(2));
       expect(find.text('Radiohead'), findsWidgets);
       expect(find.text('Write 2 changes to 2 files'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenAMatchUnderReview_WhenTheAutofillPageIsDrawn_ThenAFieldThatWillChangeIsToldByMoreThanColour',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      final row = find
+          .ancestor(
+            of: find.text('Radiohed').first,
+            matching: find.byType(CheckboxListTile),
+          )
+          .first;
+      final before = find.descendant(of: row, matching: find.text('Radiohed'));
+      final after = find.descendant(of: row, matching: find.text('Radiohead'));
+      final arrow = find.descendant(
+        of: row,
+        matching: find.byIcon(Icons.arrow_forward),
+      );
+      // Both values stay, the old one first, an arrow between them.
+      expect(
+        tester.getRect(arrow).left,
+        greaterThan(tester.getRect(before).right),
+      );
+      expect(
+        tester.getRect(after).left,
+        greaterThan(tester.getRect(arrow).right),
+      );
+      // And the value it will take is set heavier than the one it has.
+      FontWeight weightOf(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style!.fontWeight ??
+          FontWeight.normal;
+      expect(weightOf(after).value, greaterThan(weightOf(before).value));
+    },
+  );
+
+  testWidgets(
+    'GivenTwoFilesUnderReview_WhenTheirCardsAreDrawn_ThenTheyStandApart',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      // The release's card, then one per file: each as drawn, its margin
+      // left out.
+      Rect drawn(int card) => tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Card).at(card),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final first = drawn(1);
+      final second = drawn(2);
+      expect(
+        second.top - first.bottom,
+        greaterThanOrEqualTo(BifrostSpace.s8),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenALookupInFlight_WhenTheAutofillPageIsDrawn_ThenBifrostsLoadingStateSaysWhatItIsDoing',
+    (tester) async {
+      final harness = harnessFor();
+      final lookup = Completer<void>();
+      harness.metadata.hold = lookup.future;
+      addTearDown(() {
+        if (!lookup.isCompleted) lookup.complete();
+      });
+
+      // Pumped frame by frame, not settled: the spinner turns for as long
+      // as the lookup is held.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: harness.container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: AutofillScreen(
+              entries: record,
+              fields: const {AutofillField.artist},
+              kind: AutofillKind.record,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final state = tester.widget<BifrostLoadingState>(
+        find.byType(BifrostLoadingState),
+      );
+      expect(state.label, 'Looking this up on MusicBrainz…');
+      lookup.complete();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'GivenMusicBrainzCannotBeReached_WhenTheAutofillPageIsDrawn_ThenTheFailureCarriesItsIcon',
+    (tester) async {
+      final harness = harnessFor();
+      harness.metadata.failure = MetadataSourceFailure.unreachable;
+
+      await openScreen(tester, harness, {AutofillField.artist});
+
+      final icon = find.byIcon(Icons.error_outline);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.widget<Icon>(icon).color,
+        AppTheme.light.extension<BifrostColors>()!.error,
+      );
+      // Not read out: the words say it.
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      expect(find.text('MusicBrainz could not be reached.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenTheAutofillPage_WhenOpenedOnADesktop_ThenItIsAPlainPageWithItsTitleOnTheInset',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppTheme.light.extension<BifrostColors>()!.background,
+      );
+      expect(
+        tester.getSize(find.byType(AppBar)).height,
+        greaterThan(kToolbarHeight),
+      );
+      final inset = bifrostPageInset(
+        bifrostWindowClassFor(desktopWindow.width),
+      );
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Autofill tags…'),
+      );
+      expect(tester.getRect(title).left, inset);
+      // The search field starts on the same keyline.
+      expect(tester.getRect(find.byType(TextField)).left, inset);
     },
   );
 
@@ -431,6 +584,35 @@ void main() {
       );
       expect(find.text('Open settings'), findsNothing);
       expect(harness.tagWriter.writes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'GivenTheOwnerRefusesWriteAccess_WhenTheRefusalIsShown_ThenItCarriesTheErrorIconBesideItsWords',
+    (tester) async {
+      final access = FakeLibraryAccess()
+        ..writeDecision = LibraryAccessDecision.denied;
+      await openScreen(tester, harnessFor(access: access), {
+        AutofillField.artist,
+      });
+
+      await tester.tap(find.text('Write 2 changes to 2 files'));
+      await tester.pumpAndSettle();
+
+      final refusal = find.byType(AutofillRefusal);
+      final icon = find.descendant(
+        of: refusal,
+        matching: find.byIcon(Icons.error_outline),
+      );
+      expect(icon, findsOneWidget);
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      final words = tester.getRect(
+        find.textContaining('needs permission to change your music files'),
+      );
+      expect(tester.getRect(icon).right, lessThanOrEqualTo(words.left));
     },
   );
 
