@@ -10,7 +10,8 @@
 // else a capture throws is listed in `exceptions.txt` and fails its test (see
 // `screenshot_support.dart`), as does a screen whose window does not show the
 // texts its state is known by, or fails a check of its own; a capture that
-// fails leaves no picture. It
+// fails leaves no picture. The desktop's first window (1280 x 820) is
+// checked as well, in the light theme, and not drawn. It
 // lives outside `test/` on purpose: `tools/test_bundles.dart` reads `test/`
 // only, so the suite never runs it, and it asserts nothing about the look.
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,9 @@ const List<Size> _sizes = <Size>[
   Size(768, 1024),
   Size(1440, 900),
 ];
+
+/// The size a first desktop launch opens at: checked, not drawn.
+const Size _firstWindow = Size(1280, 820);
 
 const List<(ThemeMode, Brightness)> _themes = <(ThemeMode, Brightness)>[
   (ThemeMode.light, Brightness.light),
@@ -46,12 +50,30 @@ void main() {
       }
     }
   }
+
+  _shoot(
+    screens.singleWhere((screen) => screen.name == 'music-artists'),
+    ThemeMode.light,
+    Brightness.light,
+    _firstWindow,
+    drawn: false,
+  );
 }
 
 /// Draws [screen] in the theme [mode] and window [size], and writes it.
-void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
+/// Where [drawn] is false the screen is opened and checked, and nothing is
+/// written.
+void _shoot(
+  Screen screen,
+  ThemeMode mode,
+  Brightness brightness,
+  Size size, {
+  bool drawn = true,
+}) {
   final width = size.width.round();
-  final shot = captureName(screen.name, brightness, width);
+  final shot = drawn
+      ? captureName(screen.name, brightness, width)
+      : '${captureName(screen.name, brightness, width)} (checked, not drawn)';
 
   testWidgets(shot, (tester) async {
     // flutter_test paints every elevation shadow as a solid black outline;
@@ -102,7 +124,7 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
           ? const <String>[]
           : screen.checks?.call(tester) ?? const <String>[];
       faults.addAll(broken);
-      if (missing.isEmpty && broken.isEmpty) {
+      if (drawn && missing.isEmpty && broken.isEmpty) {
         await capture(tester, screen.name, brightness);
       }
     } on Object catch (error) {

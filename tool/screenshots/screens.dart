@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,8 +37,10 @@ import 'package:orpheus/features/playback/domain/media_player.dart';
 import 'package:orpheus/features/playback/domain/music_layout.dart';
 import 'package:orpheus/features/playback/domain/playback_position_store.dart';
 import 'package:orpheus/features/playback/domain/track_energy.dart';
+import 'package:orpheus/features/playback/presentation/sliding_text.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/shell/domain/shell_destination.dart';
+import 'package:orpheus/features/shell/presentation/playback_bar.dart';
 import 'package:orpheus/features/stats/domain/play_history.dart';
 import 'package:orpheus/features/stats/presentation/stats_story_screen.dart';
 import 'package:orpheus/features/stats/presentation/story_card_view.dart';
@@ -827,6 +830,7 @@ final List<Screen> screens = <Screen>[
     'music-artists',
     open: (tester, mode) => _app(tester, _harness(mode)),
     expects: const ['Harbour Lights Orchestra', 'Mono Lake'],
+    checks: _barsShareTheirRows,
   ),
   Screen(
     'music-albums-grid',
@@ -1271,6 +1275,97 @@ final List<Screen> screens = <Screen>[
     expects: const ['Almost there', 'orpheus-installer-9.9.9.sh'],
   ),
 ];
+
+/// A check that each bar's row holds what it shares: the app bar's title, its
+/// search (the field, or on a phone the button that opens it) and its two
+/// actions; and the playback bar's title and its three transport buttons, in
+/// its 72 px row. Each is inside its bar's row and the window, in order, and
+/// none reaches over the next; the app bar's title is not cut.
+///
+/// The suite lays the bars out in the test font, where every glyph is a
+/// square em; Geist's are narrower or wider glyph by glyph, so the rows are
+/// checked here, in the application's own fonts, too: at 360 x 760, where the
+/// playback bar is at its narrowest, and at 1280 x 820, the desktop's first
+/// window, where the rail beside the app bar leaves it least.
+List<String> _barsShareTheirRows(WidgetTester tester) {
+  final appBar = find.byType(AppBar);
+  Finder inBar(Finder finder) => find.descendant(of: appBar, matching: finder);
+  final searchButton = inBar(find.byTooltip('Search the library'));
+  final title = inBar(find.text('Music'));
+
+  final playback = find.byType(PlaybackBar);
+  Finder inPlayback(Finder finder) =>
+      find.descendant(of: playback, matching: finder);
+  final transportRow = inPlayback(
+    find.byWidgetPredicate(
+      (widget) => widget is SizedBox && widget.height == PlaybackBar.height,
+    ),
+  );
+
+  return [
+    ..._sharedRow(tester, 'the app bar', appBar, [
+      ('its title', title),
+      (
+        'the search',
+        searchButton.evaluate().isNotEmpty
+            ? searchButton
+            : inBar(find.widgetWithIcon(TextField, Icons.search)),
+      ),
+      ('Statistics', inBar(find.byTooltip('Statistics'))),
+      ('Preferences', inBar(find.byTooltip('Preferences'))),
+    ]),
+    if (title.evaluate().length == 1 &&
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines)
+      "Expected the app bar's title to be drawn whole.",
+    if (transportRow.evaluate().length == 1 &&
+        tester.getSize(transportRow).height != 72)
+      "Expected the playback bar's row to be 72 px high.",
+    ..._sharedRow(tester, 'the playback bar', transportRow, [
+      ('its title', inPlayback(find.byType(SlidingText))),
+      ('Previous track', inPlayback(find.byTooltip('Previous track'))),
+      ('Pause', inPlayback(find.byTooltip('Pause'))),
+      ('Next track', inPlayback(find.byTooltip('Next track'))),
+    ]),
+  ];
+}
+
+/// The faults of a row: each of [parts], named, is found once, inside [row]'s
+/// height and the window's width, and ends before the next one begins.
+List<String> _sharedRow(
+  WidgetTester tester,
+  String name,
+  Finder row,
+  List<(String, Finder)> parts,
+) {
+  if (row.evaluate().length != 1) return ['Expected one row for $name.'];
+  final bounds = tester.getRect(row);
+  final window = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  final faults = <String>[];
+  Rect? previous;
+  String? previousName;
+  for (final (part, finder) in parts) {
+    if (finder.evaluate().length != 1) {
+      faults.add('Expected $name to show $part once.');
+      continue;
+    }
+    final box = tester.getRect(finder);
+    if (box.top < bounds.top || box.bottom > bounds.bottom) {
+      faults.add('Expected $part ($box) inside the height of $name ($bounds).');
+    }
+    if (box.left < 0 || box.right > window) {
+      faults.add('Expected $part ($box) inside the window.');
+    }
+    if (previous != null && previous.right > box.left) {
+      faults.add(
+        'Expected $previousName ($previous) to end before $part ($box) in '
+        '$name.',
+      );
+    }
+    previous = box;
+    previousName = part;
+  }
+  return faults;
+}
 
 /// A check that a field has the focus, as the tap that opened the search
 /// leaves it.
