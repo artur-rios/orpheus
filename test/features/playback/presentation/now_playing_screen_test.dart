@@ -1,10 +1,19 @@
+import 'dart:async';
+
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/app.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/playback/domain/media_player.dart';
 import 'package:orpheus/features/playback/domain/playback_queue.dart';
 import 'package:orpheus/features/playback/presentation/now_playing_screen.dart';
 import 'package:orpheus/features/playback/presentation/sound_bars.dart';
+import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/pump.dart';
@@ -159,6 +168,167 @@ void main() {
 
       // One slider — the progress bar — and no second one for the volume.
       expect(find.byType(Slider), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenThePlayer_WhenItIsDrawn_ThenItsSlidersTakeTheThemesLook',
+    (tester) async {
+      await playing(tester);
+
+      // The seek bar and the volume, both drawn as the theme draws a slider:
+      // no slider theme of the page's own above them.
+      expect(find.byType(Slider), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byType(NowPlayingScreen),
+          matching: find.byType(SliderTheme),
+        ),
+        findsNothing,
+      );
+      for (final slider in find.byType(Slider).evaluate()) {
+        expect(SliderTheme.of(slider), AppTheme.light.sliderTheme);
+      }
+    },
+  );
+
+  testWidgets(
+    'GivenADesktopWindow_WhenThePlayerIsDrawn_ThenItsBarIsTheStandardOneOnThePageInset',
+    (tester) async {
+      await playing(tester);
+
+      // The standard bar's height, not the display form's, so the room goes
+      // to the sleeve; its glyphs on the page inset as a page's are.
+      final bar = find.byType(AppBar);
+      expect(tester.getSize(bar).height, kToolbarHeight);
+      final inset = bifrostPageInset(
+        bifrostWindowClassFor(desktopWindow.width),
+      );
+      expect(
+        tester.getRect(find.byIcon(Icons.keyboard_arrow_down)).left,
+        inset,
+      );
+      expect(
+        desktopWindow.width - tester.getRect(find.byIcon(Icons.repeat)).right,
+        inset,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenThePlayerInDark_WhenOpenedOverALightSystem_ThenItsPageIsDark',
+    (tester) async {
+      final harness = Harness(
+        library: library,
+        settings: InMemorySettingsStore(themeMode: ThemeMode.dark),
+      );
+      await harness.library();
+      // Before the first frame, so the shell does not open the player for
+      // it: the test opens it as the bar's button does.
+      await harness
+          .read(audioPlaybackControllerProvider.notifier)
+          .playAlbum(library.first.file);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      // The bars stand still, so the page settles.
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.view.physicalSize = desktopWindow;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: harness.container,
+          child: const OrpheusApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      unawaited(
+        NowPlayingScreen.show(tester.element(find.byType(ShellScreen))),
+      );
+      await tester.pumpAndSettle();
+
+      final dark = AppTheme.dark.extension<BifrostColors>()!;
+      final page = find.byType(NowPlayingScreen);
+      // The page's own tone and its bar's: the window's background, dark.
+      Color toneOf(Finder widget) => tester
+          .widget<Material>(
+            find.descendant(of: widget, matching: find.byType(Material)).first,
+          )
+          .color!;
+      expect(
+        toneOf(find.descendant(of: page, matching: find.byType(Scaffold))),
+        dark.background,
+      );
+      expect(
+        toneOf(find.descendant(of: page, matching: find.byType(AppBar))),
+        dark.background,
+      );
+      // And what is written on it is in the dark theme's text colour.
+      expect(
+        tester
+            .renderObject<RenderParagraph>(
+              find.descendant(of: page, matching: find.text('Airbag')),
+            )
+            .text
+            .style
+            ?.color,
+        dark.text,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenASmallPhoneWithLargeText_WhenThePlayerIsOpen_ThenNothingOverflowsAndTheTransportIsReachedByScrolling',
+    (tester) async {
+      final harness = Harness(library: library);
+      await harness.library();
+      await harness
+          .read(audioPlaybackControllerProvider.notifier)
+          .playAlbum(library.first.file);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpHarness(
+        harness,
+        const NowPlayingScreen(),
+        window: const Size(360, 640),
+      );
+
+      expect(tester.takeException(), isNull);
+
+      final next = find.byTooltip('Next track');
+      await tester.scrollUntilVisible(
+        next,
+        64,
+        scrollable: find
+            .descendant(
+              of: find.byType(NowPlayingScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final toggle = harness.read(audioPlaybackControllerProvider).isPlaying
+          ? 'Pause'
+          : 'Play';
+      for (final tooltip in ['Stop', 'Previous track', toggle, 'Next track']) {
+        final button = find.byTooltip(tooltip);
+        expect(button, findsOneWidget, reason: tooltip);
+        final box = tester.getRect(button);
+        expect(box.top, greaterThanOrEqualTo(0), reason: tooltip);
+        expect(box.bottom, lessThanOrEqualTo(640), reason: tooltip);
+      }
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+
+      expect(harness.player.opened.last, library[1].file.path);
     },
   );
 }

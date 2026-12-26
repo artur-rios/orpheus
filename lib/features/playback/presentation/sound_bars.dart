@@ -163,8 +163,12 @@ class _SoundBarsState extends State<SoundBars>
             position: _elapsed,
             energyIn: _energyIn,
             bars: widget.bars,
+            // The accent at both ends, so every bar is the accent: Bifrost's
+            // other colours each mean something (its tertiary is the
+            // informational blue), and the bars are not saying any of it.
+            // Only how lit a bar is varies, with its level.
             hot: scheme.primary,
-            cool: scheme.tertiary,
+            cool: scheme.primary,
           ),
         ),
       ),

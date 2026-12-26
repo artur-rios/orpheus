@@ -83,25 +83,33 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final entry = current == null ? null : musicEntryForFile(ref, current);
     final showLyrics = ref.watch(lyricsVisibilityProvider);
 
+    final colours = BifrostColors.of(context);
+
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, with no panel. The bar's glyphs sit on the page inset as
+    // Bifrost puts a page's, in the standard form at every width: the
+    // display form's taller toolbar would take its room from the sleeve and
+    // push the volume off a desktop window, and the queue's name set larger
+    // than the track's would outrank what is playing.
     return Scaffold(
-      appBar: AppBar(
-        // The player is a place the owner came *to*, so the way out of it is
-        // the ordinary one — a down chevron, pointing back at the bar it rose
-        // from, rather than a cross that reads as closing what is playing.
-        leading: IconButton(
-          tooltip: l10n.audioClosePlayer,
-          icon: const Icon(Icons.keyboard_arrow_down),
-          onPressed: () => Navigator.of(context).pop(),
+      backgroundColor: colours.background,
+      appBar: bifrostPageBar(
+        context,
+        AppBar(
+          toolbarHeight: kToolbarHeight,
+          titleTextStyle: theme.appBarTheme.titleTextStyle,
+          // The player is a place the owner came *to*, so the way out of it
+          // is the ordinary one — a down chevron, pointing back at the bar it
+          // rose from, rather than a cross that reads as closing what is
+          // playing.
+          leading: IconButton(
+            tooltip: l10n.audioClosePlayer,
+            icon: const Icon(Icons.keyboard_arrow_down),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Text(queueLabelOf(state.queue, l10n) ?? l10n.appTitle),
+          actions: const [_LyricsButton(), _RepeatButton()],
         ),
-        title: Text(
-          queueLabelOf(state.queue, l10n) ?? l10n.appTitle,
-          style: theme.textTheme.titleMedium,
-        ),
-        actions: const [
-          _LyricsButton(),
-          _RepeatButton(),
-          SizedBox(width: BifrostSpace.s8),
-        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -168,7 +176,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         // the browsing area files it under.
                         musicAlbumArtistForFile(ref, current, l10n),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: colours.muted,
                         ),
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
@@ -177,7 +185,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       Text(
                         musicAlbumForFile(ref, current, l10n),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: colours.muted,
                         ),
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
@@ -291,23 +299,19 @@ class _RepeatButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final mode = ref.watch(audioPlaybackControllerProvider).repeat;
 
-    return IconButton(
+    // Off is drawn, not hidden: a control that vanished when it was doing
+    // nothing would be one the owner could not find to turn on.
+    return _Toggle(
+      on: mode != QueueRepeat.off,
+      // The tooltip names the state, so it is what a screen reader hears.
       tooltip: switch (mode) {
         QueueRepeat.off => l10n.audioRepeatOff,
         QueueRepeat.all => l10n.audioRepeatAll,
         QueueRepeat.one => l10n.audioRepeatOne,
       },
-      // Off is drawn, not hidden: a control that vanished when it was doing
-      // nothing would be one the owner could not find to turn on.
-      color: mode == QueueRepeat.off
-          ? theme.colorScheme.onSurfaceVariant
-          : theme.colorScheme.primary,
-      icon: Icon(
-        mode == QueueRepeat.one ? Icons.repeat_one : Icons.repeat,
-      ),
+      icon: mode == QueueRepeat.one ? Icons.repeat_one : Icons.repeat,
       onPressed: () => unawaited(
         ref.read(audioPlaybackControllerProvider.notifier).cycleRepeat(),
       ),
@@ -327,16 +331,52 @@ class _LyricsButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final showing = ref.watch(lyricsVisibilityProvider);
 
-    return IconButton(
+    return _Toggle(
+      on: showing,
       tooltip: showing ? l10n.lyricsHide : l10n.lyricsShow,
-      color: showing
-          ? theme.colorScheme.primary
-          : theme.colorScheme.onSurfaceVariant,
-      icon: Icon(showing ? Icons.lyrics : Icons.lyrics_outlined),
+      // The filled glyph while the words are showing, the outline while not.
+      icon: showing ? Icons.lyrics : Icons.lyrics_outlined,
       onPressed: ref.read(lyricsVisibilityProvider.notifier).toggle,
+    );
+  }
+}
+
+/// One of the bar's two toggles, told by more than its colour.
+///
+/// On, its glyph is the accent on the accent's tint, the tone Bifrost's
+/// theme gives a selected segment; off, it is muted with nothing behind
+/// it. The tone is what tells repeating the queue from not repeating, whose
+/// glyph is the same.
+class _Toggle extends StatelessWidget {
+  const _Toggle({
+    required this.on,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final bool on;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = BifrostColors.of(context);
+
+    return Ink(
+      decoration: ShapeDecoration(
+        color: on ? colours.accentTint : null,
+        shape: const CircleBorder(),
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        color: on ? colours.accent : colours.muted,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      ),
     );
   }
 }
@@ -403,37 +443,29 @@ class _ProgressState extends ConsumerState<_Progress> {
     final value = _dragging ?? fraction;
 
     final label = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
 
     return Column(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            // Room to grab, without a knob the size of a coin sitting on a
-            // four-pixel line.
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-          ),
-          child: Slider(
-            value: value ?? 0,
-            // A track whose length the engine has not worked out yet cannot be
-            // seeked into: there is nothing to be a fraction of.
-            onChanged: duration == null
-                ? null
-                : (next) => setState(() => _dragging = next),
-            onChangeEnd: duration == null
-                ? null
-                : (next) {
-                    setState(() => _dragging = null);
-                    unawaited(
-                      ref
-                          .read(audioPlaybackControllerProvider.notifier)
-                          .seekTo(duration * next),
-                    );
-                  },
-          ),
+        // The theme's slider, as the volume's is.
+        Slider(
+          value: value ?? 0,
+          // A track whose length the engine has not worked out yet cannot be
+          // seeked into: there is nothing to be a fraction of.
+          onChanged: duration == null
+              ? null
+              : (next) => setState(() => _dragging = next),
+          onChangeEnd: duration == null
+              ? null
+              : (next) {
+                  setState(() => _dragging = null);
+                  unawaited(
+                    ref
+                        .read(audioPlaybackControllerProvider.notifier)
+                        .seekTo(duration * next),
+                  );
+                },
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
