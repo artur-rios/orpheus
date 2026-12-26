@@ -101,7 +101,7 @@ Requirements Document and demonstrated by use cases.
 | **F-09** | Resilient playback | A file that is missing or will not decode is named, stepped over, and the queue carries on; when nothing in a selection can be played, the application says so. |
 | **F-10** | Background playback | On Android, playback continues once the application is no longer on screen, from a foreground service whose notification and lock screen carry the transport controls, and it yields correctly to phone calls and to headphones being unplugged. |
 | **F-11** | Listening statistics | Plays are counted from the owner's own listening and presented as totals and four rankings — tracks, artists, records and genres; a track counts toward each of its genres. |
-| **F-12** | Adaptive shell | The application arranges itself by window width: a rail on a desktop, a bar across the bottom on a phone, and the same rules between. |
+| **F-12** | Adaptive shell | The application arranges itself by window width: a sidebar on a desktop, a bar across the bottom on a phone, a rail between, and the same rules at every width. |
 | **F-13** | Preferences | Theme, language, volume, whether the player opens on play, and whether the library is re-scanned at launch — applied immediately and remembered. Preferences also offer exporting the owner's data, backing Orpheus up and restoring from a backup (F-23, F-24). |
 | **F-14** | Localization | English and Brazilian Portuguese, both catalogs complete. |
 | **F-15** | Lyrics | Where the machine holds a track's words — a `.lrc` beside it, or the track's own tags — they are shown; where they carry times, the line being sung is lit, the sheet follows the music, and a line can be tapped to play from there. Nothing is fetched, guessed or written. |

@@ -10,8 +10,8 @@ import 'test_container.dart';
 /// The window a widget test is laid out in, unless it says otherwise.
 ///
 /// A desktop-sized surface, because that is the arrangement with the most in
-/// it: the rail, the search field and the full transport are all present, and
-/// a test that wanted the phone arrangement asks for [phoneWindow].
+/// it: the sidebar, the search field and the full transport are all present,
+/// and a test that wanted the phone arrangement asks for [phoneWindow].
 const Size desktopWindow = Size(1400, 900);
 
 /// A phone-sized surface, for the tests about the other arrangement.

@@ -28,6 +28,7 @@ A dependency added without a row here is a Definition of Done failure.
 | Package | Version | What it is for |
 | --- | --- | --- |
 | `material_ui` | `^1.11.0` | The Material widgets, theme and localizations, which Flutter 3.50 moved out of the SDK (`package:flutter/material.dart` is deprecated there). Every Material import comes from here: a theme or localizations from one copy are not found by widgets from the other. |
+| `bifrost_ui` | git, pinned by commit until its 0.3.0 tag | The design system Orpheus shares with its sibling applications: the light and dark themes in Orpheus' accent, the shell (a bar across the bottom, a rail or a sidebar by width), the dialogs, sheets, notices and toasts, the spacing, radius and size tokens, and Orpheus' mark. A git dependency on the owner's own repository, `artur-rios/bifrost`, taken from its GitHub mirror (path `packages/bifrost_ui`). It bundles the Geist and JetBrains Mono typefaces (SIL Open Font License 1.1). |
 | `flutter_riverpod` | `^3.4.3` | State management and the single composition root. The queue outlives the screen that started it, so it cannot live in a widget. |
 | `media_kit` | `^1.2.6` | The playback engine. libmpv-backed, and the one engine in its class covering all three targets with one API and no transcoding. |
 | `media_kit_libs_audio` | `^1.0.7` | The engine's bundled native libraries for Windows and Android. |

@@ -63,6 +63,6 @@ enum Breakpoint {
       of(MediaQuery.sizeOf(context).width);
 
   /// Whether the destinations are a bar across the bottom rather than a rail
-  /// down the side.
+  /// or a sidebar down the side.
   bool get usesBottomNavigation => this == Breakpoint.phone;
 }

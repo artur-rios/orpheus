@@ -23,14 +23,14 @@ what you need to build, test and release the application.
 - **Android:** a JDK 17 and the Android SDK.
 - **Windows:** the MSVC toolchain Flutter's Windows build needs, and [Inno Setup](https://jrsoftware.org/isdl.php)
   for the installer.
-- **The icon:** Python 3 with Pillow.
 
 ## Layout
 
 ```
 lib/
-  core/            themes, spacing, breakpoints, settings, failures, l10n,
-                   and the single composition root in core/di/providers.dart
+  core/            the theme (Bifrost's, in Orpheus' accent), breakpoints,
+                   settings, failures, l10n, and the single composition root
+                   in core/di/providers.dart
   features/
     library/       folders, scanning, tags, cover and catalog storage
     playback/      the queue, the engine and media-session boundaries, and
@@ -84,7 +84,12 @@ Two of the tests are guards rather than assertions about behaviour, and they
 exist because a rule nobody checks is a comment:
 
 - `test/core/theme/no_colour_literal_test.dart` — every colour comes from the
-  theme's single seed, and nothing outside `lib/core/theme/` may declare one.
+  theme, which is Bifrost's in Orpheus' accent, and nothing outside
+  `lib/core/theme/` may declare one. (Spacing, radii and sizes come from
+  Bifrost's tokens, `BifrostSpace`, `BifrostRadius` and `BifrostSizes`, by
+  convention rather than by a guard; Orpheus' own artwork measures — the
+  sleeves' sides, the playback bar's height, the sound bars, the transport's
+  icon sizes, the grid's extent, the letter bar — stay named constants.)
 - `test/core/l10n/catalog_parity_test.dart` — both languages stay complete, every
   message carries a description, and a translation uses the same placeholders as
   its original.

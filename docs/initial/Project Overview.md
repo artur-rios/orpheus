@@ -64,8 +64,8 @@ player did not have opinions about what they should listen to next.
   from a notification and a lock screen that carry the transport controls.
 - **Says what the owner listens to** — most played tracks, artists, records and
   genres, counted from their own listening and nobody else's.
-- **Adapts to the window**: a rail down the side on a desktop, a bar across the
-  bottom on a phone.
+- **Adapts to the window**: a sidebar down the side on a desktop, a bar across
+  the bottom on a phone, and a rail between.
 - **Light and dark, English and Brazilian Portuguese.**
 
 ## What It Doesn't Do

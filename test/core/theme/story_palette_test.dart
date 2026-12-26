@@ -4,7 +4,7 @@ import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/core/theme/story_palette.dart';
 
 /// The colours the story cards are drawn in: a different hue per card, from
-/// the application's own seed, and always readable.
+/// the application's own accent, and always readable.
 void main() {
   final scheme = AppTheme.light.colorScheme;
 
