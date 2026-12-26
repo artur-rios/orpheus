@@ -135,3 +135,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # Orpheus' mark for the sidebar's brand, copied from Bifrost's rendered set
+  # (logos/orpheus/dist/flutter); its 2.0x/ and 3.0x/ variants beside it are
+  # found by Flutter's resolution-aware asset lookup.
+  assets:
+    - assets/brand/mark.png

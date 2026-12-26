@@ -2,17 +2,19 @@
 <!--
   The launcher icon on Android 8 and later.
 
-  Two layers rather than one picture, because that is what the platform asks
+  Layers rather than one picture, because that is what the platform asks
   for: the launcher chooses the shape — a circle, a squircle, a rounded square,
-  whatever the device's skin uses — and masks these two together into it. An
-  application that ships only the square icon gets that square shrunk inside a
-  white blob instead.
+  whatever the device's skin uses — and masks the background and foreground
+  together into it. An application that ships only the square icon gets that
+  square shrunk inside a white blob instead. The monochrome layer is the one
+  Android 13's themed icons tint.
 
-  Both layers are generated, with everything else about the icon, by
-  packaging/icon/make_icon.py.
+  Every layer comes from Bifrost's rendered icon set (logos/orpheus/dist), as
+  CONTRIBUTING.md says; below this comment the file is Bifrost's, byte for
+  byte.
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
 </adaptive-icon>
