@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +12,7 @@ import 'package:orpheus/core/settings/in_memory_settings_store.dart';
 import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/playback/domain/media_player.dart';
 import 'package:orpheus/features/playback/domain/playback_queue.dart';
+import 'package:orpheus/features/playback/presentation/album_art.dart';
 import 'package:orpheus/features/playback/presentation/now_playing_screen.dart';
 import 'package:orpheus/features/playback/presentation/sound_bars.dart';
 import 'package:orpheus/features/shell/presentation/shell_screen.dart';
@@ -366,4 +368,78 @@ void main() {
       expect(harness.player.opened.last, library[1].file.path);
     },
   );
+
+  /// The player over a record that is playing, [window] large, with the
+  /// engine reporting a length so the seek bar is the one an owner sees.
+  Future<Harness> playingIn(WidgetTester tester, Size window) async {
+    final harness = Harness(library: library);
+    await harness.library();
+    await harness
+        .read(audioPlaybackControllerProvider.notifier)
+        .playAlbum(library.first.file);
+    await tester.pumpHarness(harness, const NowPlayingScreen(), window: window);
+    harness.player.report(
+      const PlaybackStatus(
+        isPlaying: true,
+        position: Duration(minutes: 1),
+        duration: Duration(minutes: 4),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    return harness;
+  }
+
+  for (final (name, window) in const [
+    ('APhoneAt360By760', Size(360, 760)),
+    ('TheDesktopsDefaultWindow', Size(1280, 820)),
+    ('ADesktopAt1440By900', Size(1440, 900)),
+  ]) {
+    testWidgets(
+      'Given${name}_WhenThePlayerIsOpen_ThenTheTransportAndTheVolumeAreWholeInTheWindow',
+      (tester) async {
+        await playingIn(tester, window);
+
+        final inside = Offset.zero & window;
+        final controls = [
+          find.byTooltip('Stop'),
+          find.byTooltip('Previous track'),
+          find.byTooltip('Pause'),
+          find.byTooltip('Next track'),
+          // The volume, where there is one: not on a phone.
+          if (window.width >= 600) find.byType(Slider).last,
+        ];
+        for (final control in controls) {
+          expect(control, findsOneWidget, reason: '$control');
+          final box = tester.getRect(control);
+          expect(
+            inside.intersect(box),
+            box,
+            reason: '$control at $box, in $inside',
+          );
+        }
+        expect(
+          tester.getSize(find.byType(RaisedAlbumArt)).height,
+          greaterThanOrEqualTo(NowPlayingScreen.coverMinimum),
+        );
+      },
+    );
+  }
+
+  for (final window in const [Size(1280, 1400), Size(480, 1060)]) {
+    testWidgets(
+      'GivenAWindowWithRoomToSpare_WhenThePlayerIsOpen_ThenTheSleeveIsWhatItWas'
+      ' (${window.width.round()} × ${window.height.round()})',
+      (tester) async {
+        await playingIn(tester, window);
+
+        // The rule the sleeve had: the most it ever is.
+        final body = window.height - kToolbarHeight;
+        final rule = min(window.width - 48, body * 0.42)
+            .clamp(NowPlayingScreen.coverMinimum, NowPlayingScreen.coverMaximum)
+            .toDouble();
+        expect(tester.getSize(find.byType(RaisedAlbumArt)).height, rule);
+      },
+    );
+  }
 }

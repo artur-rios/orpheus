@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,11 +115,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) {
-            // The sleeve takes what is left after the words, the bars and the
-            // transport have theirs — bounded both ways, so a tall narrow
+            // The most the sleeve is: bounded both ways, so a tall narrow
             // window does not print a postage stamp and a wide one does not
             // blow a 300-pixel picture up to fill it.
-            final side = math
+            final largest = math
                 .min(
                   viewport.maxWidth - BifrostSpace.s24 * 2,
                   viewport.maxHeight * 0.42,
@@ -131,32 +131,31 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(BifrostSpace.s24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: viewport.maxHeight - BifrostSpace.s24 * 2,
-                  minWidth: viewport.maxWidth - BifrostSpace.s24 * 2,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // The sleeve, or the words in its place. They are the
-                    // same region of the screen because they want the same
-                    // room: the widest, tallest thing the window has left.
-                    if (showLyrics && current != null)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: LyricsPanel(
-                          trackPath: current.path,
-                          height: side,
+              child: _SleeveAbove(
+                room: viewport.maxHeight - BifrostSpace.s24 * 2,
+                largest: largest,
+                smallest: NowPlayingScreen.coverMinimum,
+                gap: BifrostSpace.s24,
+                // The sleeve, or the words in its place. They are the same
+                // region of the screen because they want the same room: the
+                // widest, tallest thing the window has left.
+                sleeve: LayoutBuilder(
+                  builder: (context, slot) => showLyrics && current != null
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: LyricsPanel(
+                            trackPath: current.path,
+                            height: slot.maxHeight,
+                          ),
+                        )
+                      : RaisedAlbumArt(
+                          coverId: entry?.metadata.coverId,
+                          side: slot.maxHeight,
                         ),
-                      )
-                    else
-                      RaisedAlbumArt(
-                        coverId: entry?.metadata.coverId,
-                        side: side,
-                      ),
-                    const SizedBox(height: BifrostSpace.s24),
-
+                ),
+                rest: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
                       // Never the file name: the metadata title, the same one
                       // the bar and the browsing area agree a track is called.
@@ -290,6 +289,133 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       ),
     );
   }
+}
+
+/// The sleeve over the rest of the player, the sleeve taking the height the
+/// rest leaves.
+///
+/// The rest (the words, the bars, the seek bar, the transport and the
+/// volume) is laid out first, at its own height; the sleeve takes what is
+/// left of [room] after it and the [gap], never more than [largest] and
+/// never less than [smallest]. Where even [smallest] does not fit, the two
+/// are taller than [room] and the page scrolls. Both are centred across, and
+/// the pair is centred down [room] when it is shorter.
+///
+/// The sleeve's slot is given its side as its height (a [LayoutBuilder]
+/// there reads it).
+class _SleeveAbove extends MultiChildRenderObjectWidget {
+  _SleeveAbove({
+    required this.room,
+    required this.largest,
+    required this.smallest,
+    required this.gap,
+    required Widget sleeve,
+    required Widget rest,
+  }) : super(children: [sleeve, rest]);
+
+  final double room;
+  final double largest;
+  final double smallest;
+  final double gap;
+
+  @override
+  _RenderSleeveAbove createRenderObject(BuildContext context) =>
+      _RenderSleeveAbove(room, largest, smallest, gap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSleeveAbove renderObject,
+  ) {
+    renderObject
+      ..room = room
+      ..largest = largest
+      ..smallest = smallest
+      ..gap = gap;
+  }
+}
+
+class _SleeveAboveData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderSleeveAbove extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _SleeveAboveData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _SleeveAboveData> {
+  _RenderSleeveAbove(this._room, this._largest, this._smallest, this._gap);
+
+  double get room => _room;
+  double _room;
+  set room(double value) {
+    if (value == _room) return;
+    _room = value;
+    markNeedsLayout();
+  }
+
+  double get largest => _largest;
+  double _largest;
+  set largest(double value) {
+    if (value == _largest) return;
+    _largest = value;
+    markNeedsLayout();
+  }
+
+  double get smallest => _smallest;
+  double _smallest;
+  set smallest(double value) {
+    if (value == _smallest) return;
+    _smallest = value;
+    markNeedsLayout();
+  }
+
+  double get gap => _gap;
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _SleeveAboveData) {
+      child.parentData = _SleeveAboveData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final sleeve = firstChild!;
+    final rest = childAfter(sleeve)!;
+    final width = constraints.maxWidth;
+
+    rest.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+    final left = room - gap - rest.size.height;
+    final side = math.max(smallest, math.min(largest, left));
+    sleeve.layout(
+      BoxConstraints(maxWidth: width, maxHeight: side),
+      parentUsesSize: true,
+    );
+
+    final total = sleeve.size.height + gap + rest.size.height;
+    size = constraints.constrain(Size(width, math.max(room, total)));
+    final top = (size.height - total) / 2;
+    (sleeve.parentData! as _SleeveAboveData).offset = Offset(
+      (width - sleeve.size.width) / 2,
+      top,
+    );
+    (rest.parentData! as _SleeveAboveData).offset = Offset(
+      (width - rest.size.width) / 2,
+      top + sleeve.size.height + gap,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// What happens when the queue runs out.
