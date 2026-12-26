@@ -161,7 +161,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     // whether or not a track has them all: the sleeve is what
                     // is left, so it keeps one size from track to track in a
                     // window, and nothing below it moves. They sit centred
-                    // in that room.
+                    // in that room. Every line of them, reserved or drawn, is
+                    // its style's own line ([_lineOf]): a title drawn from a
+                    // fallback font (CJK, an emoji) would otherwise take that
+                    // font's taller line and the sleeve's room with it.
                     Stack(
                       alignment: Alignment.center,
                       children: [
@@ -176,12 +179,25 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               Text(
                                 ' \n ',
                                 style: theme.textTheme.headlineSmall,
+                                strutStyle: _lineOf(
+                                  theme.textTheme.headlineSmall,
+                                ),
                                 maxLines: 2,
                               ),
                               const SizedBox(height: BifrostSpace.s4),
-                              Text(' ', style: theme.textTheme.titleMedium),
+                              Text(
+                                ' ',
+                                style: theme.textTheme.titleMedium,
+                                strutStyle: _lineOf(
+                                  theme.textTheme.titleMedium,
+                                ),
+                              ),
                               const SizedBox(height: BifrostSpace.s4),
-                              Text(' ', style: theme.textTheme.bodyMedium),
+                              Text(
+                                ' ',
+                                style: theme.textTheme.bodyMedium,
+                                strutStyle: _lineOf(theme.textTheme.bodyMedium),
+                              ),
                             ],
                           ),
                         ),
@@ -196,6 +212,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                   ? l10n.playbackNothingPlaying
                                   : musicTitleForFile(ref, current, l10n),
                               style: theme.textTheme.headlineSmall,
+                              strutStyle: _lineOf(
+                                theme.textTheme.headlineSmall,
+                              ),
                               textAlign: TextAlign.center,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -210,6 +229,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: colours.muted,
                                 ),
+                                strutStyle: _lineOf(
+                                  theme.textTheme.titleMedium,
+                                ),
                                 textAlign: TextAlign.center,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -219,6 +241,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: colours.muted,
                                 ),
+                                strutStyle: _lineOf(theme.textTheme.bodyMedium),
                                 textAlign: TextAlign.center,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -327,6 +350,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     );
   }
 }
+
+/// Every line of text in [style] exactly [style]'s line high, whatever font
+/// draws its glyphs.
+StrutStyle _lineOf(TextStyle? style) => StrutStyle.fromTextStyle(
+  style ?? const TextStyle(),
+  forceStrutHeight: true,
+);
 
 /// The sleeve over the rest of the player, the sleeve taking the height the
 /// rest leaves.

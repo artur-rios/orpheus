@@ -439,7 +439,10 @@ void main() {
   for (final (window, side) in const [
     (Size(1280, 1400), NowPlayingScreen.coverMaximum),
     (Size(480, 1060), NowPlayingScreen.coverMaximum),
-    (Size(1280, 1050), (1050 - kToolbarHeight) * 0.42),
+    // A phone's width, with no volume under the transport: about 64 px to
+    // spare under the rule in the test font (the sleeve's top is 32 below
+    // the least it could be).
+    (Size(560, 1050), (1050 - kToolbarHeight) * 0.42),
     (Size(400, 1000), 400.0 - 48),
   ]) {
     testWidgets(
@@ -537,6 +540,62 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'GivenATitleInAScriptTheFontLacks_WhenItPlays_ThenTheSleeveIsTheSameSize',
+    (tester) async {
+      // CJK and an emoji, which a platform draws from fallback fonts whose
+      // lines can be taller than the app's.
+      const elsewhere = '夜に駆ける 🌙';
+      final tracks = [
+        library.first,
+        entry(
+          id: '4',
+          title: elsewhere,
+          artist: 'Radiohead',
+          album: 'OK Computer',
+          track: 2,
+        ),
+      ];
+      final harness = Harness(library: tracks);
+      await harness.library();
+      final controller = harness.read(audioPlaybackControllerProvider.notifier);
+      await controller.playAlbum(tracks.first.file);
+      await tester.pumpHarness(
+        harness,
+        const NowPlayingScreen(),
+        window: const Size(1280, 820),
+      );
+      final latin = tester
+          .renderObject<RenderParagraph>(find.text('Airbag'))
+          .size
+          .height;
+      final withLatin = sleeveOf(tester);
+
+      await controller.next();
+      await tester.pumpAndSettle();
+
+      final title = tester.renderObject<RenderParagraph>(find.text(elsewhere));
+      expect(title.size.height, latin);
+      expect(sleeveOf(tester), withLatin);
+      // What holds it whatever font draws the glyphs: every line of the
+      // words is its style's line, the fallback's own taller line ignored.
+      // (The words under the sleeve, centred; the bar names the record too.)
+      for (final text in [elsewhere, 'Radiohead', 'OK Computer']) {
+        final words = find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data == text &&
+              widget.textAlign == TextAlign.center,
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(words).strutStyle?.forceStrutHeight,
+          isTrue,
+          reason: text,
+        );
+      }
+    },
+  );
 
   testWidgets(
     'GivenThePlayer_WhenTheLyricsAreToggled_ThenNothingBelowMoves',
