@@ -1,3 +1,5 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -149,6 +151,32 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(PreferencesDialog), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'GivenThePreferences_WhenTheyOpen_ThenTheirHeadingsAreInTheTextColourNotTheAccent',
+      (tester) async {
+        // One rule for every heading: the accent marks the primary action,
+        // the selected item and focus, and a heading is none of them.
+        await openIn(tester, desktopWindow);
+
+        final colours = BifrostColors.of(
+          tester.element(find.byType(PreferencesDialog)),
+        );
+        for (final heading in ['Appearance', 'Playback', 'Lyrics', 'Updates']) {
+          final drawn = tester
+              .renderObject<RenderParagraph>(
+                find.descendant(
+                  of: find.byType(PreferencesDialog),
+                  matching: find.text(heading),
+                ),
+              )
+              .text
+              .style
+              ?.color;
+          expect(drawn, colours.text, reason: heading);
+        }
       },
     );
 

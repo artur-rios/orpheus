@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/features/data_export/data/zip_backup_codec.dart';
@@ -49,6 +51,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(backupTile());
   }
+
+  testWidgets(
+    'GivenThePreferences_WhenTheyOpen_ThenTheSectionsHeadingIsInTheTextColourNotTheAccent',
+    (tester) async {
+      // As every heading: the accent marks the primary action, the selected
+      // item and focus, and a heading is none of them.
+      await open(tester);
+
+      final drawn = tester
+          .renderObject<RenderParagraph>(said('Your data'))
+          .text
+          .style
+          ?.color;
+      expect(
+        drawn,
+        BifrostColors.of(tester.element(find.byType(PreferencesDialog))).text,
+      );
+    },
+  );
 
   testWidgets(
     'GivenThePreferences_WhenTheyOpen_ThenTheSectionOffersBothExportsEachWithItsExplanation',

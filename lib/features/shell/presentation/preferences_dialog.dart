@@ -246,6 +246,10 @@ List<Widget> _shownCutShort<T>(List<DropdownMenuItem<T>> items) => [
 ];
 
 /// A heading over a group of preferences.
+///
+/// In the text colour, as every heading of the application: the accent marks
+/// the primary action, the selected item and focus, and a heading is none of
+/// them.
 class _Heading extends StatelessWidget {
   const _Heading({required this.text});
 
@@ -253,15 +257,12 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Padding(
       padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
       child: Text(
         text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(color: BifrostColors.of(context).text),
       ),
     );
   }

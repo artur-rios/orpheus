@@ -79,16 +79,11 @@ class _NoLyrics extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return LayoutBuilder(
-      builder: (context, room) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: room.maxHeight),
-          child: BifrostEmptyState(
-            icon: Icons.lyrics_outlined,
-            title: l10n.lyricsNone,
-            message: l10n.lyricsWhereTheyComeFrom,
-          ),
-        ),
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.lyrics_outlined,
+        title: l10n.lyricsNone,
+        message: l10n.lyricsWhereTheyComeFrom,
       ),
     );
   }
