@@ -20,15 +20,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   so a window opened for the first time, 1280 × 820, starts with the sidebar. The navigation reaches the top of the
   window, and the page's title sits at the head of the page, beside the search and the actions.
 - The playback bar is a panel of its own across the bottom of the window, under the navigation and the page, and
-  the scan's progress and the playback notices, such as a skipped track's, sit in that panel above it; on a phone it
-  sits above the bar of destinations, as before. Its controls and their order are the same.
+  the scan's progress and the playback notices, such as a skipped track's, sit in that panel above its controls; on a
+  phone it sits above the bar of destinations, as before. Its controls and their order are the same. Its text stops
+  growing at one and a half times its size, so the bar keeps its height at the largest text sizes.
 - On a phone, a question — removing a folder, deleting a playlist, starting an autofill — opens as a sheet from the
   bottom with its answers stacked full width, and Preferences, *About these exports*, the update offer, a new
   playlist's name and *Add to playlist* open full screen, as the tag editors and *Restore from a backup…* already
   did. From 600 px they are dialogs in the middle of the window. Leaving one without choosing means what it did.
   A question whose answer removes, deletes or stops something shows that answer in red.
-- While a form is writing — saving the tags of several songs, restoring a backup — its close button is shown
-  disabled until it has finished. A save that is refused says why, with *Open settings* where that is the way out,
+- While a form is writing — saving the tags of several songs, restoring a backup — its close button on a phone is
+  shown disabled until it has finished. A save that is refused says why, with *Open settings* where that is the way out,
   just above the form's buttons, in view however far the form was scrolled.
 - A new icon: a pink lyre's arc holding sound bars, on a black tile, on Linux, Windows and Android. Android's themed
   icons get a monochrome drawing of their own, and the playback notification's small icon is the same mark, in

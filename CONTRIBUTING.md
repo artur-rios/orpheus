@@ -41,6 +41,8 @@ lib/
 
 tools/             dev.sh / dev.ps1 to run it, verify.sh / verify.ps1 to
                    check it, and the two installer builds
+tool/screenshots/  the screenshot harness: every screen as PNGs, in both
+                   themes at 360, 768 and 1440 px, in the app's own fonts
 packaging/windows/ the Inno Setup script the installer is compiled from
 packaging/linux/   the shell installer the Linux payload is wrapped in
 assets/brand/      the in-app mark, one of the icons copied from Bifrost
@@ -60,6 +62,11 @@ flutter build linux --release
 flutter build windows --release
 flutter build apk --release
 ```
+
+`flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after`
+draws every screen into `build/screenshots/after/` (the set `SHOTS` names); the
+suite never runs it. Add `--dart-define=README=true` to the same command to retake
+the README's two pictures in `docs/images/`.
 
 ### Tests
 
