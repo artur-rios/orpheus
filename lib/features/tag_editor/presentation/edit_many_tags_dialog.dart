@@ -219,6 +219,11 @@ class _EditManyTagsDialogState extends ConsumerState<EditManyTagsDialog> {
       decoration: InputDecoration(
         labelText: autofillFieldName(l10n, f),
         hintText: isMixed(shared, f) ? l10n.tagEditManyMixed : null,
+        // Bifrost floats the label, so the hint always shows: on a phone it
+        // wraps rather than being cut. Three lines hold it across a 360 px
+        // phone in either language, and in the half-width disc fields in
+        // English.
+        hintMaxLines: 3,
         errorText: switch (problems[f]) {
           null => null,
           NumberProblem.notAWholeNumber => l10n.tagEditWholeNumber,

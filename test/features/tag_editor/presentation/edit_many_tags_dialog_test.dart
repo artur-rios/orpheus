@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
@@ -100,9 +101,11 @@ void main() {
     Harness harness, {
     List<MusicEntry>? of,
     Size window = desktopWindow,
+    Locale locale = const Locale('en'),
   }) async {
     await tester.pumpHarness(
       window: window,
+      locale: locale,
       harness,
       Scaffold(
         body: Builder(
@@ -174,6 +177,43 @@ void main() {
       "Mixed — leave blank to keep each song's own",
     );
   });
+
+  // Bifrost floats the label, so the hint is always shown: on a phone it
+  // wraps rather than being cut, in the longer Portuguese as well.
+  for (final (locale, hint) in const [
+    (Locale('en'), "Mixed — leave blank to keep each song's own"),
+    (
+      Locale('pt', 'BR'),
+      'Variado — deixe em branco para manter o de cada faixa',
+    ),
+  ]) {
+    testWidgets(
+      'GivenDifferentYearsOnAPhone_WhenOpened_ThenTheMixedHintIsShownWhole'
+      ' ($locale)',
+      (tester) async {
+        final harness = harnessFor();
+        harness.tagWriter.files[paranoid.file.path] = tagsOf(
+          values: const {AutofillField.year: 1998},
+        );
+        await open(
+          tester,
+          harness,
+          window: const Size(360, 740),
+          locale: locale,
+        );
+
+        expect(tester.takeException(), isNull);
+        final shown = find.descendant(
+          of: field(AutofillField.year),
+          matching: find.text(hint),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(shown).didExceedMaxLines,
+          isFalse,
+        );
+      },
+    );
+  }
 
   testWidgets('GivenNothingChanged_WhenOpened_ThenSaveIsDisabled', (
     tester,
