@@ -889,6 +889,60 @@ void main() {
     });
   }
 
+  // A text scale that is not a whole number gives the label a width that is
+  // not a whole number of pixels: the room after the button must still hold
+  // all of it, to the pixel.
+  for (final width in const [768.0, 600.0]) {
+    for (final scale in const [1.07, 1.13, 1.31]) {
+      for (final locale in const [Locale('en'), Locale('pt', 'BR')]) {
+        testWidgets(
+          'GivenAFractionalTextScale_WhenTheShellIsShownWithABatch_ThenTheBadgeIsNotDrawnOverTheNextAction'
+          ' (${width.round()}, $scale, ${locale.languageCode})',
+          (tester) async {
+            final harness = await aRunningBatch();
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+
+            await tester.pumpHarness(
+              harness,
+              const ShellScreen(),
+              window: Size(width, 900),
+              locale: locale,
+            );
+
+            expect(tester.takeException(), isNull);
+            final next = tester.getRect(
+              find.widgetWithIcon(IconButton, Icons.insights_outlined),
+            );
+            final badge = find.byType(Badge);
+            // Where the indicator says its sentence there is no badge: the
+            // sentence is then what must end before the next action.
+            final drawn = badge.evaluate().isEmpty
+                ? tester.getRect(find.byType(BatchAutofillIndicator))
+                : tester.getRect(
+                    find
+                        .ancestor(
+                          of: find.descendant(
+                            of: badge,
+                            matching: find.text('0/2'),
+                          ),
+                          matching: find.byType(Container),
+                        )
+                        .first,
+                  );
+            expect(
+              drawn.right,
+              lessThanOrEqualTo(next.left),
+              reason: '$drawn before $next',
+            );
+          },
+        );
+      }
+    }
+  }
+
   // A thousand records, "0/1000" on the badge and "1000/1000" at its widest:
   // where the bar has a field (600) and where it has none (a phone, also at
   // larger text).

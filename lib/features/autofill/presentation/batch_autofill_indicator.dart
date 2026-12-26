@@ -80,25 +80,42 @@ class BatchAutofillIndicator extends ConsumerWidget {
   /// The label hangs off the icon's top end corner and, for a figure of a
   /// few digits, past the end of the button, where it was drawn over the
   /// next action. Measured, as [sentenceWidth] is, at the label's widest for
-  /// the batch, so the indicator's width holds as the count grows.
+  /// the batch, so the indicator's width holds as the count grows: its
+  /// total in the done count's place, and every digit the font's widest, as
+  /// the digits of a proportional font are not one width ("0/2" is wider
+  /// than "2/2" in Geist).
   static double badgeOverhang(BuildContext context, BatchAutofillState state) {
     final figure = _figure(_widest(state));
     if (figure == null) return 0;
 
     final badge = BadgeTheme.of(context);
-    final painter = TextPainter(
-      text: TextSpan(
-        text: figure,
-        style: badge.textStyle ?? Theme.of(context).textTheme.labelSmall,
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    final text = painter.width;
-    final textHeight = painter.height;
-    painter.dispose();
+    final style = badge.textStyle ?? Theme.of(context).textTheme.labelSmall;
+    ({double width, double height}) measure(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: 1,
+      )..layout();
+      final size = (width: painter.width, height: painter.height);
+      painter.dispose();
+
+      return size;
+    }
+
+    var widestDigit = '0';
+    var widestDigitWidth = 0.0;
+    for (var digit = 0; digit <= 9; digit++) {
+      final width = measure('$digit').width;
+      if (width > widestDigitWidth) {
+        widestDigit = '$digit';
+        widestDigitWidth = width;
+      }
+    }
+    final measured = measure(figure.replaceAll(_digit, widestDigit));
+    final text = measured.width;
+    final textHeight = measured.height;
 
     final large = badge.largeSize ?? _materialBadgeSize;
     final padding =
@@ -130,6 +147,9 @@ class BatchAutofillIndicator extends ConsumerWidget {
     BatchStage.finished when state.needYou > 0 => '${state.needYou}',
     _ => null,
   };
+
+  /// A digit of a figure.
+  static final RegExp _digit = RegExp('[0-9]');
 
   // Material's own values for a badge, for a badge theme that sets none.
 
