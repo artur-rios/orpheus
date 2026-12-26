@@ -127,7 +127,8 @@ class ShellScreen extends ConsumerWidget {
 /// so the bar is narrower than the window. The title keeps [titleRoom], or its
 /// own width at the headline size where that is more; the search field gives
 /// up what the others need, down to [minSearchWidth] (less what a title wider
-/// than [titleRoom] lacks); and the indicator is its sentence only where its
+/// than [titleRoom] lacks, and what a badge's label reaches past its button);
+/// and the indicator is its sentence only where its
 /// tier gives it one and the sentence, at its widest for the batch, leaves the
 /// field at least [compactSearchWidth].
 class _BarActions extends ConsumerWidget {
@@ -154,7 +155,8 @@ class _BarActions extends ConsumerWidget {
   static const double searchWidth = 320;
 
   /// The narrowest the search field gets, still wide enough to read what was
-  /// typed into it, wherever the title fits [titleRoom].
+  /// typed into it, wherever the title fits [titleRoom] and no badge's label
+  /// reaches past its button.
   static const double minSearchWidth = 160;
 
   @override
@@ -199,18 +201,8 @@ class _BarActions extends ConsumerWidget {
                 final available = room.maxWidth - max(titleRoom, whole);
                 // The two icon buttons, each a whole target wide.
                 const buttons = BifrostSizes.minTarget * 2;
-                // The field gives up its floor by what a title wider than
-                // [titleRoom] still lacks, so that no title is cut while the
-                // field has room to give; wherever the title fits that
-                // room, the floor holds.
-                final floor = max(
-                  0.0,
-                  minSearchWidth - max(0.0, whole - titleRoom),
-                );
-
                 var sentence = false;
                 var indicator = 0.0;
-                var badgeRoom = 0.0;
                 if (batch.showsIndicator) {
                   if (breakpoint
                       case Breakpoint.medium || Breakpoint.expanded) {
@@ -222,18 +214,28 @@ class _BarActions extends ConsumerWidget {
                         available - buttons - width >= compactSearchWidth;
                     indicator = width;
                   }
+                  // The badge's whole target, and room after it for all its
+                  // label reaches past it.
                   if (!sentence) {
-                    // The badge's whole target, and room after it for its
-                    // label where the field is above its floor: never
-                    // taken from the title, or the field below its floor.
-                    const target = BifrostSizes.minTarget;
-                    badgeRoom = min(
-                      BatchAutofillIndicator.badgeOverhang(context, batch),
-                      max(0.0, available - buttons - target - floor),
-                    );
-                    indicator = target + badgeRoom;
+                    indicator =
+                        BifrostSizes.minTarget +
+                        BatchAutofillIndicator.badgeOverhang(context, batch);
                   }
                 }
+                // The field gives up its floor by what a title wider than
+                // [titleRoom] still lacks, so that no title is cut while the
+                // field has room to give, and by what a badge's label reaches
+                // past its button, so that the label is drawn over neither
+                // neighbour; wherever the title fits that room and there is
+                // no such label, the floor holds.
+                final floor = max(
+                  0.0,
+                  minSearchWidth -
+                      max(0.0, whole - titleRoom) -
+                      (sentence || !batch.showsIndicator
+                          ? 0.0
+                          : indicator - BifrostSizes.minTarget),
+                );
                 final field = (available - buttons - indicator).clamp(
                   floor,
                   breakpoint == Breakpoint.compact
@@ -248,10 +250,7 @@ class _BarActions extends ConsumerWidget {
                     // A batch autofill outlives its screen: this is the way
                     // back to it for as long as it runs or waits for the
                     // owner.
-                    BatchAutofillIndicator(
-                      showsSentence: sentence,
-                      badgeRoom: badgeRoom,
-                    ),
+                    BatchAutofillIndicator(showsSentence: sentence),
                     stats,
                     preferences,
                   ],

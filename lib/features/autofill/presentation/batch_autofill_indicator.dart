@@ -20,7 +20,7 @@ import 'batch_autofill_screen.dart';
 /// sentence as its tooltip. A tap opens the batch screen.
 class BatchAutofillIndicator extends ConsumerWidget {
   /// Creates the indicator.
-  const BatchAutofillIndicator({this.showsSentence, this.badgeRoom, super.key});
+  const BatchAutofillIndicator({this.showsSentence, super.key});
 
   /// Whether it is the sentence rather than the badge, or null to choose by
   /// the window's tier: the sentence from the medium tier up.
@@ -28,14 +28,6 @@ class BatchAutofillIndicator extends ConsumerWidget {
   /// The shell passes it where the bar has less room than the window's width
   /// says, measured with [sentenceWidth].
   final bool? showsSentence;
-
-  /// How much room the bar gives after the button for what the badge's
-  /// label reaches past it ([badgeOverhang]), or null for all of it.
-  ///
-  /// Where it gives less, the label is moved back over the icon by the
-  /// rest: it is never drawn over the next action, and the bar never takes
-  /// the room from its title or below the search field's floor for it.
-  final double? badgeRoom;
 
   /// The width the sentence form of the indicator takes for [state] at its
   /// widest, as the button draws it under [context]: its label in the
@@ -212,29 +204,16 @@ class BatchAutofillIndicator extends ConsumerWidget {
           Breakpoint.medium || Breakpoint.expanded => true,
         };
     if (!sentence) {
-      // Room after the button for what its badge's label reaches past it,
-      // as much as the bar gives, and the label moved back over the icon by
-      // the rest: it is not drawn over the next action.
-      final overhang = badgeOverhang(context, state);
-      final room = min(overhang, badgeRoom ?? overhang);
-      final back = overhang - room;
-      final rtl = Directionality.of(context) == TextDirection.rtl;
-      final offset = BadgeTheme.of(context).offset?.dx ?? _materialBadgeOffset;
-
+      // Room after the button for all its badge's label reaches past it:
+      // the label is drawn inside the indicator's own box, never over the
+      // field before it or the action after it.
       return Padding(
-        padding: EdgeInsetsDirectional.only(end: room),
+        padding: EdgeInsetsDirectional.only(end: badgeOverhang(context, state)),
         child: IconButton(
           tooltip: text,
           icon: Badge(
             label: figure == null ? null : Text(figure),
             isLabelVisible: figure != null,
-            // Material's own offset where nothing is moved back.
-            offset: back == 0
-                ? null
-                : Offset(
-                    rtl ? -offset.abs() + back : offset.abs() - back,
-                    -_materialBadgeOffset,
-                  ),
             child: const Icon(Icons.auto_fix_high_outlined),
           ),
           onPressed: open,

@@ -838,7 +838,7 @@ void main() {
   }
 
   // 768, where the bar has room after the badge for its label, and 600 in
-  // Portuguese, where it has none and the label is moved back over the icon.
+  // Portuguese, where the field gives way for it.
   for (final (width, locale) in const [
     (768.0, Locale('en')),
     (768.0, Locale('pt', 'BR')),
@@ -887,6 +887,86 @@ void main() {
       expect(button.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
       expect(button.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
     });
+  }
+
+  // A thousand records, "0/1000" on the badge and "1000/1000" at its widest:
+  // where the bar has a field (600) and where it has none (a phone, also at
+  // larger text).
+  for (final (width, scale) in const [(600.0, 1.0), (360.0, 1.0), (360.0, 1.5)]) {
+    testWidgets(
+      'GivenABatchOfAThousandAt${width.round()}WideInPortuguese_WhenTheShellIsShown_ThenTheBadgeCoversNeitherNeighbour'
+      ' (text scale $scale)',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final records = [
+          for (var n = 0; n < 1000; n++) ...albumOf('Record $n', count: 1),
+        ];
+        final plan = planBatch(records, records);
+        expect(plan.units, hasLength(1000));
+        final batch = _ShownBatch(
+          BatchAutofillState(stage: BatchStage.running, plan: plan),
+        );
+        final harness = Harness(
+          library: records,
+          overrides: [batchAutofillControllerProvider.overrideWith(() => batch)],
+        );
+
+        await tester.pumpHarness(
+          harness,
+          const ShellScreen(),
+          window: Size(width, 900),
+          locale: const Locale('pt', 'BR'),
+        );
+
+        expect(tester.takeException(), isNull);
+        final label = tester.getRect(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(Badge),
+                  matching: find.text('0/1000'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final indicator = tester.getRect(
+          find.ancestor(
+            of: find.byType(Badge),
+            matching: find.byType(BatchAutofillIndicator),
+          ),
+        );
+        // Inside the indicator's own box, on both sides.
+        expect(label.left, greaterThanOrEqualTo(indicator.left));
+        expect(label.right, lessThanOrEqualTo(indicator.right));
+        // Over neither neighbour: the field (or a phone's search button)
+        // before it, statistics after it.
+        final before = width < 600
+            ? find.widgetWithIcon(IconButton, Icons.search)
+            : find.byType(TextField);
+        expect(label.overlaps(tester.getRect(before)), isFalse);
+        expect(
+          label.overlaps(
+            tester.getRect(
+              find.widgetWithIcon(IconButton, Icons.insights_outlined),
+            ),
+          ),
+          isFalse,
+        );
+        // And, where the bar has a field to give way, the title whole. A
+        // phone's bar has none: there the app bar's title gives way, as it
+        // does for any action.
+        if (width >= 600) {
+          expect(
+            tester
+                .renderObject<RenderParagraph>(barTitle('Músicas'))
+                .didExceedMaxLines,
+            isFalse,
+          );
+        }
+      },
+    );
   }
 
   testWidgets(
@@ -974,7 +1054,10 @@ void main() {
         const ShellScreen(),
         window: const Size(600, 900),
       );
-      expect(tester.getSize(find.byType(TextField)).width, 160);
+      expect(
+        tester.getSize(find.byType(TextField)).width,
+        _floorBesideABadge(tester),
+      );
 
       await tester.enterText(find.byType(TextField), 'alpha');
       await tester.pumpAndSettle();
@@ -1077,7 +1160,10 @@ void main() {
       // Narrowed for the indicator's badge beside it, and still the field
       // the owner was typing in.
       expect(find.byTooltip('Autofilling 0/2'), findsOneWidget);
-      expect(tester.getSize(find.byType(TextField)).width, 160);
+      expect(
+        tester.getSize(find.byType(TextField)).width,
+        _floorBesideABadge(tester),
+      );
       expect(_focusIsIn(find.byType(TextField)), isTrue);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller,
@@ -1220,6 +1306,14 @@ class _ShownBatch extends BatchAutofillController {
     );
   }
 }
+
+/// The search field's floor beside a batch's badge: 160, less what the
+/// badge's label reaches past its button, which the indicator keeps room
+/// for after it.
+double _floorBesideABadge(WidgetTester tester) =>
+    160 -
+    (tester.getSize(find.byType(BatchAutofillIndicator)).width -
+        BifrostSizes.minTarget);
 
 /// Whether the keyboard's focus is inside [field].
 bool _focusIsIn(Finder field) {
