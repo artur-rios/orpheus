@@ -1334,7 +1334,7 @@ class SongRowMenu extends StatelessWidget {
     final own = MenuAnchor(
       menuChildren: ownItems,
       builder: (context, controller, _) {
-        final row = Row(
+        final buttoned = Row(
           children: [
             Expanded(child: child),
             IconButton(
@@ -1345,6 +1345,21 @@ class SongRowMenu extends StatelessWidget {
             ),
           ],
         );
+        // A picked row's tone across the whole of it, its menu button
+        // included, in the shape the theme gives a row: the tile's own
+        // tone stops at the tile, short of the button beside it.
+        final tile = ListTileTheme.of(context);
+        final row = picked == null
+            ? buttoned
+            : Ink(
+                decoration: ShapeDecoration(
+                  color:
+                      tile.selectedTileColor ??
+                      BifrostColors.of(context).container,
+                  shape: tile.shape ?? const Border(),
+                ),
+                child: buttoned,
+              );
 
         // The picked songs' menu answers the right-click instead, so this one
         // listens for none.
