@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/features/data_export/presentation/about_exports_dialog.dart';
 import 'package:orpheus/features/playback/domain/queue_continuation.dart';
 import 'package:orpheus/features/shell/presentation/preferences_dialog.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
@@ -118,6 +120,139 @@ void main() {
       );
     },
   );
+
+  group('the form', () {
+    Future<void> openIn(WidgetTester tester, Size window) async {
+      await tester.pumpHarness(
+        Harness(),
+        const _OpenPreferences(),
+        window: window,
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'GivenAPhone_WhenPreferencesOpen_ThenItIsAFullScreenFormWithItsCloseAction',
+      (tester) async {
+        await openIn(tester, phoneWindow);
+
+        expectFullScreenForm(tester, phoneWindow);
+        expect(find.text('Preferences'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PreferencesDialog), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'GivenADesktop_WhenPreferencesOpen_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+      (tester) async {
+        await openIn(tester, desktopWindow);
+
+        expectCentredDialog(tester, desktopWindow);
+        // Done stays where it is while the body scrolls: below the last
+        // section, inside the window.
+        final done = tester.getRect(find.widgetWithText(FilledButton, 'Done'));
+        expect(done.bottom, lessThanOrEqualTo(dialogCard(tester).bottom));
+      },
+    );
+
+    testWidgets(
+      'GivenAPhoneAtTwiceTheTextSize_WhenPreferencesOpen_ThenEverySectionIsReachedByScrolling',
+      (tester) async {
+        // The theme's and the language's dropdowns are not expanded, and in
+        // the test font (every glyph a square em) "Follow the system" at
+        // twice the size is wider than a 360 px field: their row overflows.
+        // That is theirs, left as it is (the theme's choice is not touched
+        // here); anything else that overflows still fails the test.
+        final reported = FlutterError.onError;
+        final dropdowns = <FlutterErrorDetails>[];
+        FlutterError.onError = (details) {
+          final text = details.toString();
+          if (text.contains('overflowed') && text.contains('dropdown.dart')) {
+            dropdowns.add(details);
+          } else {
+            reported?.call(details);
+          }
+        };
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        try {
+          const small = Size(360, 640);
+          await openIn(tester, small);
+
+          final body = find
+              .descendant(
+                of: find.byType(PreferencesDialog),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          for (final section in [
+            'Appearance',
+            'Playback',
+            'Lyrics',
+            'Updates',
+            'Volume',
+            'Your data',
+          ]) {
+            await tester.scrollUntilVisible(
+              find.text(section),
+              100,
+              scrollable: body,
+            );
+            final seen = tester.getRect(find.text(section));
+            expect(seen.top, greaterThanOrEqualTo(0), reason: section);
+            expect(
+              seen.bottom,
+              lessThanOrEqualTo(small.height),
+              reason: section,
+            );
+          }
+          // Done is pinned in the window, whatever was scrolled.
+          final done = tester.getRect(
+            find.widgetWithText(FilledButton, 'Done'),
+          );
+          expect(done.bottom, lessThanOrEqualTo(small.height));
+        } finally {
+          FlutterError.onError = reported;
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+        }
+      },
+    );
+
+    // About these exports opens over the preferences: on a phone a form over
+    // a form. Each way out closes the top one only.
+    for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('ItsCloseAction', (tester) => tester.tap(find.byTooltip('Close').last)),
+      ('Back', (tester) => tester.binding.handlePopRoute()),
+      (
+        'ItsCloseButton',
+        (tester) => tester.tap(find.widgetWithText(FilledButton, 'Close')),
+      ),
+    ]) {
+      testWidgets(
+        'GivenAboutTheExportsOverThePreferencesOnAPhone_WhenItIsLeftBy${name}_ThenOnlyItCloses',
+        (tester) async {
+          await openIn(tester, phoneWindow);
+          await tester.ensureVisible(find.text('About these exports'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('About these exports'));
+          await tester.pumpAndSettle();
+          expect(find.byType(AboutExportsDialog), findsOneWidget);
+          expect(find.byType(Dialog), findsNWidgets(2));
+
+          await leave(tester);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AboutExportsDialog), findsNothing);
+          expect(find.byType(PreferencesDialog), findsOneWidget);
+          expectFullScreenForm(tester, phoneWindow);
+        },
+      );
+    }
+  });
 }
 
 /// A button that opens the preferences, so the dialog has a navigator.

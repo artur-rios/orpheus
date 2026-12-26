@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -19,12 +20,13 @@ class AutofillFieldsDialog extends StatefulWidget {
   /// to say its files cannot be changed would be a request for nothing.
   final bool anyWritable;
 
-  /// Asks which tags to fill; `null` when the owner cancels.
+  /// Asks which tags to fill; `null` when the owner cancels. A full-screen
+  /// form on a phone, a centred dialog from 600 px.
   static Future<Set<AutofillField>?> ask(
     BuildContext context, {
     required Set<AutofillField> initial,
     required bool anyWritable,
-  }) => showDialog<Set<AutofillField>>(
+  }) => showBifrostDialogRoute<Set<AutofillField>>(
     context: context,
     builder: (_) =>
         AutofillFieldsDialog._(initial: initial, anyWritable: anyWritable),
@@ -42,8 +44,8 @@ class _AutofillFieldsDialogState extends State<AutofillFieldsDialog> {
     final l10n = AppLocalizations.of(context);
 
     if (!widget.anyWritable) {
-      return AlertDialog(
-        title: Text(l10n.autofillFieldsTitle),
+      return BifrostDialogLayout(
+        title: l10n.autofillFieldsTitle,
         content: Text(l10n.autofillNothingWritable),
         actions: [
           TextButton(
@@ -54,29 +56,25 @@ class _AutofillFieldsDialogState extends State<AutofillFieldsDialog> {
       );
     }
 
-    return AlertDialog(
-      title: Text(l10n.autofillFieldsTitle),
-      content: SizedBox(
-        width: 360,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final field in AutofillField.values)
-              CheckboxListTile(
-                dense: true,
-                value: _chosen.contains(field),
-                title: Text(autofillFieldName(l10n, field)),
-                subtitle: field == AutofillField.cover
-                    ? Text(l10n.autofillCoverNote)
-                    : null,
-                onChanged: (ticked) => setState(
-                  () => ticked == true
-                      ? _chosen.add(field)
-                      : _chosen.remove(field),
-                ),
+    return BifrostDialogLayout(
+      title: l10n.autofillFieldsTitle,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final field in AutofillField.values)
+            CheckboxListTile(
+              dense: true,
+              value: _chosen.contains(field),
+              title: Text(autofillFieldName(l10n, field)),
+              subtitle: field == AutofillField.cover
+                  ? Text(l10n.autofillCoverNote)
+                  : null,
+              onChanged: (ticked) => setState(
+                () =>
+                    ticked == true ? _chosen.add(field) : _chosen.remove(field),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
       actions: [
         TextButton(

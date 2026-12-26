@@ -13,6 +13,7 @@ import 'package:orpheus/features/library/domain/track_metadata.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_tags_dialog.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_tags_launcher.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
@@ -299,4 +300,89 @@ void main() {
     expect(find.text('Edit tags'), findsOneWidget);
     expect(textOf(tester, AutofillField.title), 'Airbag');
   });
+
+  testWidgets(
+    'GivenAPhone_WhenTheTagEditorOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+    (tester) async {
+      final harness = harnessFor();
+      await open(tester, harness, window: phoneWindow);
+
+      expectFullScreenForm(tester, phoneWindow);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditTagsDialog), findsNothing);
+      expect(harness.tagWriter.writes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'GivenADesktop_WhenTheTagEditorOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+    (tester) async {
+      await open(tester, harnessFor());
+
+      expectCentredDialog(tester, desktopWindow);
+    },
+  );
+
+  testWidgets(
+    'GivenAnErrorInADialog_WhenItIsDrawn_ThenItCarriesAnIconBesideItsWords',
+    (tester) async {
+      final harness = harnessFor();
+      harness.tagWriter.refusals[path] = WriteOutcome.inUse;
+      harness.coverPicker.next = Uint8List.fromList('GIF89a'.codeUnits);
+      await open(tester, harness);
+
+      await tester.tap(find.text('Choose image…'));
+      await tester.pump();
+      await tester.enterText(field(AutofillField.title), 'Airbag (Live)');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expectIconBeside(tester, find.text('Choose a JPEG or PNG image'));
+      expectIconBeside(
+        tester,
+        find.text('In use by playback — try again once it has moved on'),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenAPhoneAtTwiceTheTextSize_WhenTheTagEditorOpens_ThenEveryFieldIsReachedAndNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const small = Size(360, 640);
+      await open(tester, harnessFor(), window: small);
+
+      final body = find
+          .descendant(
+            of: find.byType(EditTagsDialog),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      for (final f in [
+        AutofillField.title,
+        AutofillField.albumArtist,
+        AutofillField.trackTotal,
+        AutofillField.discTotal,
+        AutofillField.genre,
+      ]) {
+        await tester.scrollUntilVisible(field(f), 100, scrollable: body);
+        expect(
+          tester.getRect(field(f)).bottom,
+          lessThanOrEqualTo(small.height),
+        );
+      }
+      // Its answers stay in the window, below whatever was scrolled.
+      for (final action in ['Cancel', 'Save']) {
+        expect(
+          tester.getRect(find.text(action)).bottom,
+          lessThanOrEqualTo(small.height),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

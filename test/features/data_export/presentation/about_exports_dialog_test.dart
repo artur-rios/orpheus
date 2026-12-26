@@ -1,15 +1,17 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/features/data_export/presentation/about_exports_dialog.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
 /// *About these exports*: the comparison of the JSON export and the ZIP backup
 /// the design spells out.
 void main() {
-  Future<void> open(WidgetTester tester) async {
-    await tester.pumpHarness(Harness(), const _OpenAbout());
+  Future<void> open(WidgetTester tester, {Size window = desktopWindow}) async {
+    await tester.pumpHarness(Harness(), const _OpenAbout(), window: window);
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
@@ -81,6 +83,33 @@ void main() {
       expect(find.bySemanticsLabel('Not included'), findsNWidgets(4));
 
       handle.dispose();
+    },
+  );
+
+  testWidgets(
+    'GivenAPhone_WhenAboutTheExportsOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+    (tester) async {
+      await open(tester, window: phoneWindow);
+
+      expectFullScreenForm(tester, phoneWindow);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutExportsDialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GivenADesktop_WhenAboutTheExportsOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+    (tester) async {
+      await open(tester);
+
+      expectCentredDialog(tester, desktopWindow);
+      // The table takes the dialog's width: its columns ask for none.
+      expect(
+        tester.getSize(find.byType(Table)).width,
+        greaterThan(BifrostSizes.dialogMax / 2),
+      );
     },
   );
 }

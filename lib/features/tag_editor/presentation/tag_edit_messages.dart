@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../autofill/domain/tag_writer.dart';
 import '../../library/domain/library_access.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 
 /// What the tag editors say about a write that did not land, one track's or
 /// several's alike.
@@ -44,9 +46,11 @@ class TagEditAccessRefusal extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          l10n.autofillAccessRefused,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        IconBesideText(
+          text: l10n.autofillAccessRefused,
+          icon: Icons.error_outline,
+          colour: BifrostColors.of(context).error,
+          style: TextStyle(color: BifrostColors.of(context).error),
         ),
         if (refusal == LibraryAccessDecision.deniedPermanently)
           Align(

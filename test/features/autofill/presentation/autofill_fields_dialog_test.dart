@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/presentation/autofill_fields_dialog.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -14,9 +15,11 @@ void main() {
     WidgetTester tester, {
     Set<AutofillField>? initial,
     bool anyWritable = true,
+    Size window = desktopWindow,
   }) async {
     chosen = null;
     await tester.pumpHarness(
+      window: window,
       Harness(),
       Builder(
         builder: (context) => TextButton(
@@ -83,6 +86,29 @@ void main() {
 
       expect(find.textContaining('MP3 and FLAC'), findsOneWidget);
       expect(find.text('Find'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GivenAPhone_WhenTheFieldChooserOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+    (tester) async {
+      await open(tester, window: phoneWindow);
+
+      expectFullScreenForm(tester, phoneWindow);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AutofillFieldsDialog), findsNothing);
+      expect(chosen, isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenADesktop_WhenTheFieldChooserOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+    (tester) async {
+      await open(tester);
+
+      expectCentredDialog(tester, desktopWindow);
     },
   );
 }

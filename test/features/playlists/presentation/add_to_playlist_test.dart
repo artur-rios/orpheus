@@ -7,6 +7,7 @@ import 'package:orpheus/features/playback/presentation/music_library_view.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/playlists/presentation/playlists_view.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/entries.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
@@ -97,13 +98,14 @@ void main() {
     List<MusicEntry>? library,
     List<Playlist>? playlists,
     String tab = 'Songs',
+    Size window = desktopWindow,
   }) async {
     final harness = Harness(
       library: library ?? [a, b, c, d],
       playlists: playlists ?? [oldest, roadTrip],
       now: now,
     );
-    await tester.pumpHarness(harness, area());
+    await tester.pumpHarness(harness, area(), window: window);
     await tester.tap(find.text(tab));
     await tester.pumpAndSettle();
 
@@ -529,5 +531,79 @@ void main() {
         expect(harness.playlistStore.writes, 0);
       },
     );
+  });
+
+  group('the forms', () {
+    testWidgets(
+      'GivenAPhone_WhenAddToPlaylistOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+      (tester) async {
+        final harness = await musicArea(tester, window: phoneWindow);
+        await openPickerOnBravo(tester);
+
+        expectFullScreenForm(tester, phoneWindow);
+        await tap(tester, find.byTooltip('Close'));
+
+        expect(find.text('Add to playlist'), findsNothing);
+        expect(harness.playlistStore.writes, 0);
+      },
+    );
+
+    testWidgets(
+      'GivenADesktop_WhenAddToPlaylistOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+      (tester) async {
+        await musicArea(tester);
+        await openPickerOnBravo(tester);
+
+        expectCentredDialog(tester, desktopWindow);
+      },
+    );
+
+    // Road trip holds Bravo already: the question whether to add it again
+    // is a question, a sheet on a phone, and leaving it is Cancel.
+    final holdingBravo = playlist(
+      'p-road',
+      'Road trip',
+      entries: [inList('e1', b)],
+    );
+
+    testWidgets(
+      'GivenAPhone_WhenTheDuplicatesQuestionIsAsked_ThenItIsABottomSheet',
+      (tester) async {
+        await musicArea(
+          tester,
+          playlists: [holdingBravo],
+          window: questionPhoneWindow,
+        );
+        await openPickerOnBravo(tester);
+        await tap(tester, find.widgetWithText(ListTile, 'Road trip'));
+
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Already in Road trip — add again?'), findsOneWidget);
+      },
+    );
+
+    for (final how in Leaving.values) {
+      testWidgets(
+        'GivenTheDuplicatesQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenNothingIsAdded',
+        (tester) async {
+          final harness = await musicArea(
+            tester,
+            playlists: [holdingBravo],
+            window: questionPhoneWindow,
+          );
+          await openPickerOnBravo(tester);
+          await tap(tester, find.widgetWithText(ListTile, 'Road trip'));
+
+          await leaveQuestion(
+            tester,
+            how,
+            title: 'Already in Road trip — add again?',
+          );
+
+          expect(harness.playlistStore.writes, 0);
+          expect(stored(harness, 'p-road'), pathsOf([b]));
+        },
+      );
+    }
   });
 }
