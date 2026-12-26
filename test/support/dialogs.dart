@@ -69,3 +69,32 @@ void expectFullScreenForm(WidgetTester tester, Size window) {
     findsOneWidget,
   );
 }
+
+/// Asserts that [words] carry [icon] beside them: before them on their first
+/// line, in the same [Row], and unread by a screen reader, which reads the
+/// words.
+void expectIconBeside(
+  WidgetTester tester,
+  Finder words, {
+  IconData icon = Icons.error_outline,
+}) {
+  expect(words, findsOneWidget);
+  final line = find.ancestor(of: words, matching: find.byType(Row)).first;
+  final drawn = find.descendant(of: line, matching: find.byIcon(icon));
+  expect(drawn, findsOneWidget);
+
+  final iconBox = tester.getRect(drawn);
+  final wordsBox = tester.getRect(words);
+  expect(iconBox.right, lessThanOrEqualTo(wordsBox.left));
+  expect(iconBox.top, lessThan(wordsBox.top + iconBox.height));
+  expect(
+    tester
+        .widget<ExcludeSemantics>(
+          find
+              .ancestor(of: drawn, matching: find.byType(ExcludeSemantics))
+              .first,
+        )
+        .excluding,
+    isTrue,
+  );
+}
