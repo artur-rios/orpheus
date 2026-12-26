@@ -10,6 +10,7 @@ import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
 import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/page_end.dart';
 import 'music_browser.dart';
 import 'music_display_name.dart';
 import 'music_library_view.dart';
@@ -111,6 +112,7 @@ class _GenreList extends ConsumerWidget {
     final genres = genresIn(entries);
 
     return ListView.builder(
+      padding: pageEndPadding(context),
       itemCount: genres.length,
       itemBuilder: (context, index) {
         final genre = genres[index];

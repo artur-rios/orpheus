@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../library/domain/index_letter.dart';
+import '../../shell/presentation/page_end.dart';
 
 /// A strip of letters beside a long list, and the jump each one makes.
 ///
@@ -210,6 +211,10 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
   /// The width the list was last laid out at, for the grid's column count.
   double _width = 0;
 
+  /// The padding the list keeps after its last row (`pageEndPadding`), which
+  /// its length holds and its rows do not.
+  double _endPadding = 0;
+
   late Map<String, int> _starts = firstIndexByLetter(widget.names);
 
   @override
@@ -235,7 +240,9 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
     final rows = (widget.names.length / columns).ceil();
     if (rows == 0) return;
 
-    final length = position.maxScrollExtent + position.viewportDimension;
+    // The rows' length, without the padding after the last of them.
+    final length =
+        position.maxScrollExtent + position.viewportDimension - _endPadding;
     final stride = (length + widget.rowSpacing) / rows;
     final target = (index ~/ columns) * stride;
 
@@ -245,19 +252,28 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            _width = constraints.maxWidth;
+  Widget build(BuildContext context) {
+    final end = pageEndPadding(context);
+    _endPadding = end.bottom;
 
-            return widget.builder(context, _controller);
-          },
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              _width = constraints.maxWidth;
+
+              return widget.builder(context, _controller);
+            },
+          ),
         ),
-      ),
-      LetterBar(available: _starts.keys.toSet(), onLetter: _jump),
-    ],
-  );
+        // Clear of the page's bottom edge as the list's last row is.
+        Padding(
+          padding: end,
+          child: LetterBar(available: _starts.keys.toSet(), onLetter: _jump),
+        ),
+      ],
+    );
+  }
 }

@@ -126,9 +126,10 @@ class ShellScreen extends ConsumerWidget {
 /// alone: from a tablet's width the rail or the sidebar sits beside the bar,
 /// so the bar is narrower than the window. The title keeps [titleRoom], or its
 /// own width at the headline size where that is more; the search field gives
-/// up what the others need, down to [minSearchWidth]; and the indicator is its
-/// sentence only where its tier gives it one and the sentence leaves the field
-/// at least [compactSearchWidth].
+/// up what the others need, down to [minSearchWidth] (less what a title wider
+/// than [titleRoom] lacks); and the indicator is its sentence only where its
+/// tier gives it one and the sentence, at its widest for the batch, leaves the
+/// field at least [compactSearchWidth].
 class _BarActions extends ConsumerWidget {
   const _BarActions({required this.title});
 
@@ -153,13 +154,17 @@ class _BarActions extends ConsumerWidget {
   static const double searchWidth = 320;
 
   /// The narrowest the search field gets, still wide enough to read what was
-  /// typed into it.
+  /// typed into it, wherever the title fits [titleRoom].
   static const double minSearchWidth = 160;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final breakpoint = Breakpoint.from(context);
+    // Watched here rather than inside the builder below, which only reads
+    // what this build captured: the actions follow a batch that starts or
+    // ends through this widget's own rebuild.
+    final batch = ref.watch(batchAutofillControllerProvider);
     final stats = IconButton(
       tooltip: l10n.statsOpen,
       icon: const Icon(Icons.insights_outlined),
@@ -190,10 +195,18 @@ class _BarActions extends ConsumerWidget {
             )
           : LayoutBuilder(
               builder: (context, room) {
-                final batch = ref.watch(batchAutofillControllerProvider);
-                final available = room.maxWidth - _titleRoom(context);
+                final whole = _titleWidth(context);
+                final available = room.maxWidth - max(titleRoom, whole);
                 // The two icon buttons, each a whole target wide.
                 const buttons = BifrostSizes.minTarget * 2;
+                // The field gives up its floor by what a title wider than
+                // [titleRoom] still lacks, so that no title is cut while the
+                // field has room to give; wherever the title fits that
+                // room, the floor holds.
+                final floor = max(
+                  0.0,
+                  minSearchWidth - max(0.0, whole - titleRoom),
+                );
 
                 var sentence = false;
                 var indicator = 0.0;
@@ -212,7 +225,7 @@ class _BarActions extends ConsumerWidget {
                   }
                 }
                 final field = (available - buttons - indicator).clamp(
-                  minSearchWidth,
+                  floor,
                   breakpoint == Breakpoint.compact
                       ? compactSearchWidth
                       : searchWidth,
@@ -235,10 +248,11 @@ class _BarActions extends ConsumerWidget {
     );
   }
 
-  /// The room the title keeps: [titleRoom], or the title's own width at the
-  /// headline size (the smallest the bar steps it down to) where that is
-  /// more, so that it is not cut while the search field can still give way.
-  double _titleRoom(BuildContext context) {
+  /// The room the title needs whole: its own width at the headline size (the
+  /// smallest the bar steps it down to) and the toolbar's spacing either side
+  /// of it. Where that is more than [titleRoom], the title keeps it, and the
+  /// search field gives way first.
+  double _titleWidth(BuildContext context) {
     final painter = TextPainter(
       text: TextSpan(
         text: title,
@@ -253,7 +267,7 @@ class _BarActions extends ConsumerWidget {
     final width = painter.width;
     painter.dispose();
 
-    return max(titleRoom, width + _titleSpacing * 2);
+    return width + _titleSpacing * 2;
   }
 }
 
@@ -389,9 +403,14 @@ class _Content extends ConsumerWidget {
     // are what the content area shows.
     final searching = isSearchable(ref.watch(searchTermProvider));
 
-    // On the page inset, where the bar's title starts.
+    // On the page inset, where the bar's title starts, and under the bar by
+    // the same: not above the panel's bottom edge, which a list runs to (each
+    // keeps its own end padding, `pageEndPadding`, so its last row clears
+    // it).
+    final inset = context.bifrostPageInset;
+
     return Padding(
-      padding: EdgeInsets.all(context.bifrostPageInset),
+      padding: EdgeInsets.fromLTRB(inset, inset, inset, 0),
       child: switch (destination) {
         // An empty term is not a search, and the library is already what an
         // absent search shows. The folders area is exempt: it lists folders,

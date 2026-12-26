@@ -14,6 +14,7 @@ import '../../playback/application/song_selection_controller.dart';
 import '../../playback/presentation/album_art.dart';
 import '../../playback/presentation/music_display_name.dart';
 import '../../playback/presentation/music_rows.dart';
+import '../../shell/presentation/page_end.dart';
 import '../../tag_editor/presentation/edit_tags_launcher.dart';
 import '../domain/playlist.dart';
 import 'add_to_playlist.dart';
@@ -510,6 +511,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
               // screen reader.
               child: readOnly
                   ? ListView.builder(
+                      padding: pageEndPadding(context),
                       itemCount: entries.length,
                       itemBuilder: (context, index) => KeyedSubtree(
                         key: ValueKey(entries[index].id),
@@ -521,6 +523,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
                       // touch and hold picks songs here, as in every song
                       // list.
                       buildDefaultDragHandles: false,
+                      padding: pageEndPadding(context),
                       itemCount: entries.length,
                       onReorderItem: _reorder,
                       itemBuilder: (context, index) => Row(

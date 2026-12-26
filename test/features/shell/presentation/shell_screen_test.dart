@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,12 +11,14 @@ import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
 import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/core/theme/breakpoints.dart';
+import 'package:orpheus/features/autofill/application/batch_autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/batch_plan.dart';
 import 'package:orpheus/features/autofill/presentation/batch_autofill_indicator.dart';
 import 'package:orpheus/features/library/domain/library_scan.dart';
 import 'package:orpheus/features/library/presentation/library_folders_view.dart';
 import 'package:orpheus/features/library/presentation/scan_strip.dart';
+import 'package:orpheus/features/playback/presentation/album_art.dart';
 import 'package:orpheus/features/playback/presentation/genres_view.dart';
 import 'package:orpheus/features/playback/presentation/music_library_view.dart';
 import 'package:orpheus/features/playback/presentation/music_rows.dart';
@@ -814,6 +817,14 @@ void main() {
         )..layout();
         addTearDown(headline.dispose);
         expect(name.width, greaterThanOrEqualTo(min(144, headline.width)));
+        // Whole: not cut with an ellipsis, by however little.
+        expect(
+          tester
+              .renderObject<RenderParagraph>(barTitle(title))
+              .didExceedMaxLines,
+          isFalse,
+          reason: '"$title" is cut at $width px',
+        );
         expect(
           name.right,
           lessThanOrEqualTo(tester.getRect(find.byType(TextField)).left),
@@ -935,4 +946,216 @@ void main() {
       expect(find.byType(SearchResultsView), findsNothing);
     },
   );
+
+  testWidgets(
+    'GivenABatchAtABoundaryWidth_WhenItsCountGrows_ThenTheIndicatorKeepsItsForm',
+    (tester) async {
+      // Ten records, so that the count runs from one digit to two: "0/10",
+      // then "10/10".
+      final records = [
+        for (final name in 'ABCDEFGHIJ'.split('')) ...albumOf('Record $name'),
+      ];
+      final plan = planBatch(records, records);
+      expect(plan.units, hasLength(10));
+      final batch = _ShownBatch(
+        BatchAutofillState(stage: BatchStage.running, plan: plan),
+      );
+      final harness = Harness(
+        library: records,
+        overrides: [batchAutofillControllerProvider.overrideWith(() => batch)],
+      );
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(1024, 900),
+      );
+
+      bool isSentence() => find
+          .descendant(
+            of: find.byType(BatchAutofillIndicator),
+            matching: find.byType(Badge),
+          )
+          .evaluate()
+          .isEmpty;
+
+      // Every width where the sentence may be offered, two pixels apart:
+      // a digit of the label is wider than that.
+      for (var width = 1024.0; width <= 1440; width += 2) {
+        batch.show(done: 0);
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pump();
+        final first = isSentence();
+
+        batch.show(done: 10);
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(isSentence(), first, reason: 'the form changed at $width px');
+      }
+    },
+  );
+
+  testWidgets(
+    'GivenTheSearchFieldIsFocusedWithText_WhenABatchStarts_ThenTheFieldKeepsItsFocusAndItsController',
+    (tester) async {
+      final records = [...albumOf('Alpha'), ...albumOf('Beta')];
+      final harness = batchHarness(records);
+      final gate = Completer<void>();
+      harness.metadata.hold = gate.future;
+      addTearDown(() => gate.isCompleted ? null : gate.complete());
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(600, 900),
+      );
+      await tester.enterText(find.byType(TextField), 'alpha');
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<TextField>(find.byType(TextField))
+          .controller;
+      expect(tester.getSize(find.byType(TextField)).width, 208);
+      expect(_focusIsIn(find.byType(TextField)), isTrue);
+
+      await harness.read(batchAutofillControllerProvider.notifier).start(
+        planBatch(records, records),
+        const {AutofillField.artist},
+      );
+      await tester.pumpAndSettle();
+
+      // Narrowed for the indicator's badge beside it, and still the field
+      // the owner was typing in.
+      expect(find.byTooltip('Autofilling 0/2'), findsOneWidget);
+      expect(tester.getSize(find.byType(TextField)).width, 160);
+      expect(_focusIsIn(find.byType(TextField)), isTrue);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller,
+        same(controller),
+      );
+      expect(find.widgetWithText(TextField, 'alpha'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenAListLongerThanThePage_WhenTheShellIsShownAt1440_ThenItRunsToThePanelsBottom',
+    (tester) async {
+      final harness = Harness(
+        library: [
+          for (var n = 10; n < 50; n++)
+            entry(
+              id: '$n',
+              title: 'Song $n',
+              artist: 'Artist $n',
+              album: 'Album $n',
+            ),
+        ],
+      );
+      await tester.pumpHarness(
+        harness,
+        const ShellScreen(),
+        window: const Size(1440, 900),
+      );
+
+      final panel = tester.getRect(panelOf(find.byType(MusicLibraryView)));
+      final list = find
+          .descendant(
+            of: find.byType(MusicLibraryView),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      expect(tester.getRect(list).bottom, closeTo(panel.bottom, 0.5));
+
+      // Scrolled to its end, its last row clears that edge by the page's
+      // inset.
+      await tester.drag(list, const Offset(0, -6000));
+      await tester.pumpAndSettle();
+      final last = tester.getRect(
+        find.ancestor(
+          of: find.text('Artist 49'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(
+        last.bottom,
+        closeTo(panel.bottom - BifrostSizes.pageInsetExpanded, 0.5),
+      );
+    },
+  );
+
+  for (final window in [phoneWindow, defaultWindow]) {
+    testWidgets(
+      'GivenAScanAndASongPlaying_WhenTheFooterIsDrawn_ThenItsTwoRowsShareOneStartEdge${window.width.round()}',
+      (tester) async {
+        final harness = Harness(
+          library: library,
+          settings: InMemorySettingsStore(libraryFolders: const ['/music']),
+          scanner: ScriptedScanner([
+            const ScanAdvanced(
+              ScanProgress(filesFound: 12, filesRead: 6, walking: false),
+            ),
+          ]),
+        );
+        await harness.library();
+        await harness.read(scanControllerProvider.notifier).scan();
+        await harness
+            .read(audioPlaybackControllerProvider.notifier)
+            .playAlbum(library.first.file);
+
+        await tester.pumpHarness(harness, const ShellScreen(), window: window);
+
+        final strip = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(ScanStrip),
+                matching: find.byType(Text),
+              )
+              .first,
+        );
+        final sleeve = tester.getRect(
+          find.descendant(
+            of: find.byType(PlaybackBar),
+            matching: find.byType(AlbumArt),
+          ),
+        );
+        expect(strip.left, sleeve.left);
+      },
+    );
+  }
+}
+
+/// A batch whose state the test sets, for the indicator's look alone.
+class _ShownBatch extends BatchAutofillController {
+  _ShownBatch(this._initial);
+
+  final BatchAutofillState _initial;
+
+  @override
+  BatchAutofillState build() => _initial;
+
+  /// Shows the batch with [done] of its units looked up.
+  void show({required int done}) {
+    state = BatchAutofillState(
+      stage: state.stage,
+      plan: state.plan,
+      fields: state.fields,
+      done: done,
+    );
+  }
+}
+
+/// Whether the keyboard's focus is inside [field].
+bool _focusIsIn(Finder field) {
+  final focused = FocusManager.instance.primaryFocus?.context;
+  if (focused == null) return false;
+  final element = field.evaluate().single;
+  var inside = false;
+  focused.visitAncestorElements((ancestor) {
+    inside = ancestor == element;
+    return !inside;
+  });
+
+  return inside;
 }

@@ -10,6 +10,7 @@ import '../../../core/failures/failure.dart';
 import '../../../core/failures/failure_messages.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
+import '../../shell/presentation/page_end.dart';
 import '../data/default_music_folders.dart';
 
 /// The folders the library is built from, and what the last scan found.
@@ -31,6 +32,7 @@ class LibraryFoldersView extends ConsumerWidget {
     final library = ref.watch(musicLibraryControllerProvider).value;
 
     return ListView(
+      padding: pageEndPadding(context),
       children: [
         Text(l10n.foldersDescription, style: theme.textTheme.bodyMedium),
         const SizedBox(height: BifrostSpace.s16),

@@ -14,6 +14,7 @@ import '../../autofill/presentation/batch_autofill_launcher.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
 import '../../playlists/presentation/add_to_playlist.dart';
+import '../../shell/presentation/page_end.dart';
 import '../../tag_editor/presentation/edit_tags_launcher.dart';
 import '../application/audio_playback_controller.dart';
 import '../application/song_selection_controller.dart';
@@ -106,6 +107,7 @@ class _GroupRows extends ConsumerWidget {
 
     return ListView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       itemCount: groups.length,
       itemBuilder: (context, index) {
         final group = groups[index];
@@ -189,6 +191,7 @@ class _GroupGrid extends ConsumerWidget {
 
     return GridView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: _extent,
         // Taller than it is wide: the picture is square, and the caption and
@@ -772,6 +775,7 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
     // The rows, scrolled by the letter bar's controller where there is one.
     Widget rows(ScrollController? scroll) => ListView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];

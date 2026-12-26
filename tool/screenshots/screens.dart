@@ -624,6 +624,33 @@ Future<Harness> _app(
   return harness;
 }
 
+/// What the batch autofill states look up: every song but the playing
+/// artist's.
+final BatchPlan _batch = planBatch(
+  _library.where((song) => song.artist != _playing.artist).toList(),
+  _library,
+);
+
+/// [_app] with [_batch] running, its first lookup held for as long as the
+/// capture lasts.
+Future<Harness> _batchRunning(WidgetTester tester, ThemeMode mode) {
+  final harness = _harness(mode);
+  final lookup = Completer<void>();
+  harness.metadata.hold = lookup.future;
+  addTearDown(() async {
+    if (!lookup.isCompleted) lookup.complete();
+    await pumpEventQueue();
+  });
+
+  return _app(
+    tester,
+    harness,
+    before: (harness) => harness
+        .read(batchAutofillControllerProvider.notifier)
+        .start(_batch, AutofillField.defaults),
+  );
+}
+
 /// [_app] over a library harness at the [destination].
 Future<Harness> _at(
   WidgetTester tester,
@@ -1079,25 +1106,7 @@ final List<Screen> screens = <Screen>[
   Screen(
     'batch-autofill',
     open: (tester, mode) async {
-      final harness = _harness(mode);
-      final lookup = Completer<void>();
-      harness.metadata.hold = lookup.future;
-      addTearDown(() async {
-        if (!lookup.isCompleted) lookup.complete();
-        await pumpEventQueue();
-      });
-      await _app(
-        tester,
-        harness,
-        before: (harness) async {
-          final batch = _library
-              .where((song) => song.artist != _playing.artist)
-              .toList();
-          await harness
-              .read(batchAutofillControllerProvider.notifier)
-              .start(planBatch(batch, _library), AutofillField.defaults);
-        },
-      );
+      final harness = await _batchRunning(tester, mode);
       await _tap(
         tester,
         find.descendant(
@@ -1108,6 +1117,14 @@ final List<Screen> screens = <Screen>[
       return harness;
     },
     expects: const ['Looking up'],
+  ),
+  Screen(
+    'shell-batch',
+    // The same batch, its screen left: the music area behind it and the
+    // indicator in the bar, its badge where the bar is narrow and its
+    // sentence where the bar has the room.
+    open: _batchRunning,
+    expects: ['Harbour Lights Orchestra', '0/${_batch.units.length}'],
   ),
   const Screen(
     'preferences',

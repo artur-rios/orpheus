@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../shell/presentation/page_end.dart';
 import 'album_art.dart';
 import 'music_display_name.dart';
 
@@ -62,6 +63,7 @@ class QueueView extends ConsumerWidget {
         ),
         Expanded(
           child: ListView.builder(
+            padding: pageEndPadding(context),
             itemCount: queue.tracks.length,
             itemBuilder: (context, index) {
               final file = queue.tracks[index];

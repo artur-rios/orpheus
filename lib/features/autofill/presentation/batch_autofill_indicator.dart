@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,16 +27,25 @@ class BatchAutofillIndicator extends ConsumerWidget {
   /// says, measured with [sentenceWidth].
   final bool? showsSentence;
 
-  /// The width the sentence form of the indicator takes for [state], as the
-  /// button draws it under [context]: its label in the button's text style at
-  /// the ambient text size, the icon, the gap between them and the button's
-  /// padding. Read before anything is drawn, to choose the form that fits.
+  /// The width the sentence form of the indicator takes for [state] at its
+  /// widest, as the button draws it under [context]: its label in the
+  /// button's text style at the ambient text size, the icon, the gap between
+  /// them and the button's padding. Read before anything is drawn, to choose
+  /// the form that fits.
+  ///
+  /// At its widest: a running batch is measured with its total in the done
+  /// count's place ("40/40" for every count of a batch of 40), so the form
+  /// chosen holds for the whole batch rather than switching at a boundary
+  /// width as the count gains a digit.
   static double sentenceWidth(BuildContext context, BatchAutofillState state) {
     final style = TextButtonTheme.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
+    final widest = state.stage == BatchStage.running
+        ? state.copyWith(done: state.plan?.units.length ?? state.done)
+        : state;
     final label = TextPainter(
       text: TextSpan(
-        text: _sentence(AppLocalizations.of(context), state),
+        text: _sentence(AppLocalizations.of(context), widest),
         style:
             style?.textStyle?.resolve(const {}) ??
             Theme.of(context).textTheme.labelLarge,
@@ -51,16 +59,14 @@ class BatchAutofillIndicator extends ConsumerWidget {
     label.dispose();
     final padding =
         style?.padding?.resolve(const {}) ??
-        // Material's own for a text button with an icon.
         const EdgeInsetsDirectional.only(
-          start: BifrostSpace.s12,
-          end: BifrostSpace.s16,
+          start: _materialPaddingStart,
+          end: _materialPaddingEnd,
         );
-    // TextButton.icon's own gap: 8 at the normal size, closing to 4 as the
-    // text doubles.
+    // TextButton.icon's own gap, closing as the text grows to twice its size.
     final growth =
         ((scaler.scale(_gapFontSize) / _gapFontSize).clamp(1.0, 2.0)) - 1;
-    final gap = BifrostSpace.s8 - BifrostSpace.s4 * growth;
+    final gap = _materialGap - (_materialGap - _materialNarrowGap) * growth;
 
     return padding.horizontal +
         (style?.iconSize?.resolve(const {}) ?? _iconSize) +
@@ -68,11 +74,28 @@ class BatchAutofillIndicator extends ConsumerWidget {
         width;
   }
 
+  // Material's own values for a text button with an icon, for a theme that
+  // sets none: these are Material's defaults, not Bifrost's spacing.
+
+  /// The padding before the icon of a text button with an icon (Material's).
+  static const double _materialPaddingStart = 12;
+
+  /// The padding after the label of a text button with an icon (Material's).
+  static const double _materialPaddingEnd = 16;
+
+  /// The gap between the icon and the label at the normal text size
+  /// (Material's).
+  static const double _materialGap = 8;
+
+  /// The gap between the icon and the label once the text is twice its size
+  /// (Material's).
+  static const double _materialNarrowGap = 4;
+
   /// The font size TextButton.icon scales its gap by, when the button sets
-  /// no text style of its own.
+  /// no text style of its own (Material's).
   static const double _gapFontSize = 14;
 
-  /// The icon size of a text button whose theme sets none.
+  /// The icon size of a text button whose theme sets none (Material's).
   static const double _iconSize = 18;
 
   /// What the indicator says for [state].

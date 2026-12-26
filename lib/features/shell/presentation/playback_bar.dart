@@ -124,7 +124,10 @@ class _Bar extends ConsumerWidget {
 
     return Row(
       children: [
-        const SizedBox(width: BifrostSpace.s8),
+        // The sleeve itself (inside its tap target's padding) starts where
+        // the footer's other rows do: the scan strip's text, the notices,
+        // "Nothing is playing".
+        const SizedBox(width: BifrostSpace.s12),
         // The sleeve opens the player. A picture in a bar that is on screen
         // all session is the thing an owner reaches for when they want to see
         // what is playing.

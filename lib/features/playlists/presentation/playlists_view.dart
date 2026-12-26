@@ -9,6 +9,7 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../playback/domain/music_layout.dart';
 import '../../playback/presentation/music_browser.dart';
 import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/page_end.dart';
 import '../domain/playlist.dart';
 import 'playlist_cover.dart';
 import 'playlist_menu.dart';
@@ -93,7 +94,10 @@ class _PlaylistList extends ConsumerWidget {
         const SizedBox(height: BifrostSpace.s8),
         Expanded(
           child: CustomScrollView(
-            slivers: [_Playlists(playlists: playlists, layout: layout)],
+            slivers: [
+              _Playlists(playlists: playlists, layout: layout),
+              SliverPadding(padding: pageEndPadding(context)),
+            ],
           ),
         ),
       ],
@@ -170,6 +174,7 @@ class _Sections extends ConsumerWidget {
             ),
           ),
         },
+        SliverPadding(padding: pageEndPadding(context)),
       ],
     );
   }
