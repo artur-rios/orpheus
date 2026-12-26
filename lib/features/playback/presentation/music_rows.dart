@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/theme/breakpoints.dart';
 import '../../autofill/application/autofill_controller.dart';
 import '../../autofill/presentation/autofill_launcher.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
@@ -124,17 +125,15 @@ class _GroupRows extends ConsumerWidget {
           group: group,
           kind: kind,
           builder: (context, menu) => ListTile(
+            contentPadding: ThreeButtonRow.padding(context),
+            horizontalTitleGap: ThreeButtonRow.gap(context),
             leading: _GroupArt(group: group, kind: kind, side: 44),
             // Two lines before it is cut, the second only where the name
-            // needs it: on a phone, the three buttons beside it leave a
-            // name a few letters on one. The row grows for it, its buttons
-            // stay centred on it, and the letter bar settles its jump on
-            // the row whatever height the rows above it are.
-            title: Text(
-              musicGroupName(group, l10n, kind: kind),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            // needs it, and the row grows for it: on a phone, the three
+            // buttons beside it leave a name a word or two a line. Its
+            // buttons stay centred on it, and the letter bar settles its
+            // jump on the row whatever height the rows above it are.
+            title: ThreeButtonRow.name(musicGroupName(group, l10n, kind: kind)),
             subtitle: Text(
               kind == MusicGroupKind.album
                   ? artist ?? l10n.musicUnknownArtist
@@ -154,6 +153,41 @@ class _GroupRows extends ConsumerWidget {
       },
     );
   }
+}
+
+/// What a row carrying play, shuffle and its menu gives its name.
+///
+/// On a phone the three buttons and the letter bar leave the name about 50
+/// px between the tile's padding, which broke a name inside its words
+/// ("Harbo / ur Lig…"). There the room comes back from the padding rather
+/// than from the buttons: the tile starts 8 in and ends with the last
+/// button's own 12 around its glyph, and the gaps beside the name are 12.
+/// That leaves the name about 80 px, a word or two a line. From the medium
+/// tier up the rows keep the theme's.
+abstract final class ThreeButtonRow {
+  /// The tile's padding: 8 at its start and none at its end on a phone, or
+  /// `null` for the theme's.
+  static EdgeInsetsGeometry? padding(BuildContext context) =>
+      Breakpoint.from(context).usesBottomNavigation
+      ? const EdgeInsetsDirectional.only(start: BifrostSpace.s8)
+      : null;
+
+  /// The gap either side of the name: 12 on a phone, or `null` for the
+  /// theme's.
+  static double? gap(BuildContext context) =>
+      Breakpoint.from(context).usesBottomNavigation ? BifrostSpace.s12 : null;
+
+  /// The row's [name]: two lines before it is cut, at a space.
+  ///
+  /// A name of one word is one line, cut with an ellipsis: on two it would
+  /// be broken inside the word, as a word wider than the line always is. A
+  /// longer name with such a word in it is still broken inside that word;
+  /// keeping it whole would mean measuring the name first.
+  static Widget name(String name) => Text(
+    name,
+    maxLines: name.trim().contains(' ') ? 2 : 1,
+    overflow: TextOverflow.ellipsis,
+  );
 }
 
 /// The tiles.

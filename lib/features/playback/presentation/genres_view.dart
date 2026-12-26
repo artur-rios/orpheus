@@ -14,6 +14,7 @@ import '../../shell/presentation/page_end.dart';
 import 'music_browser.dart';
 import 'music_display_name.dart';
 import 'music_library_view.dart';
+import 'music_rows.dart';
 import 'music_scope.dart';
 
 /// The Genres area.
@@ -123,10 +124,11 @@ class _GenreList extends ConsumerWidget {
         return _GenreMenu(
           genre: genre,
           builder: (context, menu) => ListTile(
-            // Two lines before it is cut, the second only where the name
-            // needs it, as an artist's: on a phone the three buttons beside
-            // it leave a name a few letters on one.
-            title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+            // An artist's row's room and its two lines for the name: on a
+            // phone the three buttons beside it leave a name little room.
+            contentPadding: ThreeButtonRow.padding(context),
+            horizontalTitleGap: ThreeButtonRow.gap(context),
+            title: ThreeButtonRow.name(name),
             // The count alone where any length is unknown: a total that skipped
             // the tracks it could not measure would be a number nobody can read.
             subtitle: Text(
