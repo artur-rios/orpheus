@@ -120,25 +120,24 @@ class _GenreList extends ConsumerWidget {
         final name = genre.name ?? l10n.genreUnknown;
         final count = l10n.musicTrackCount(genre.tracks.length);
         final duration = genre.duration;
+        // The count alone where any length is unknown: a total that skipped
+        // the tracks it could not measure would be a number nobody can read.
+        final summary = duration == null
+            ? count
+            : l10n.genreRowSummary(count, formatPlaybackPosition(duration));
+        final phone = ThreeButtonRow.onPhone(context);
 
         return _GenreMenu(
           genre: genre,
           builder: (context, menu) => ListTile(
-            // An artist's row's room and its two lines for the name: on a
-            // phone the three buttons beside it leave a name little room.
+            // An artist's row's room and its pair of lines on a phone, one
+            // height for every row; from the medium tier up, as it was.
             contentPadding: ThreeButtonRow.padding(context),
             horizontalTitleGap: ThreeButtonRow.gap(context),
-            title: ThreeButtonRow.name(name),
-            // The count alone where any length is unknown: a total that skipped
-            // the tracks it could not measure would be a number nobody can read.
-            subtitle: Text(
-              duration == null
-                  ? count
-                  : l10n.genreRowSummary(
-                      count,
-                      formatPlaybackPosition(duration),
-                    ),
-            ),
+            title: phone
+                ? ThreeButtonRow.pair(context, name: name, line: summary)
+                : Text(name),
+            subtitle: phone ? null : Text(summary),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

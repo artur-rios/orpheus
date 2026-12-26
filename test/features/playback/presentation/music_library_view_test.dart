@@ -595,17 +595,23 @@ void main() {
       },
     );
 
-    testWidgets(
-      'GivenNamesOfTwoHeightsOnAPhone_WhenALetterIsTapped_ThenTheListJumpsToTheFirstArtistUnderIt',
-      (tester) async {
-        // Long names, on two lines, before M; short ones, on one, from M
-        // on: the rows above M are taller than the list's average row.
+    for (final (taps, lands) in const [
+      (['M'], 'M'),
+      // Two letters in one frame: the second is where the list lands.
+      (['C', 'T'], 'T'),
+    ]) {
+      testWidgets('GivenALongListOnAPhone_WhenALetterIsTappedFromTheTop_ThenTheListLandsOnThatLettersFirstRow'
+          ' (${taps.join(', then ')})', (tester) async {
+        // Seventeen artists under each letter, 408 in all, one-word names
+        // (one line) and three-word ones (two) mixed: never scrolled
+        // through, so the list's length is what it estimates from the
+        // rows laid out at the top.
         final names = [
           for (final letter in letters)
-            for (final n in ['a', 'b', 'c', 'd'])
-              letter.compareTo('M') < 0
-                  ? '$letter$n with a longer name'
-                  : '$letter$n',
+            for (var n = 0; n < 17; n++)
+              n.isEven
+                  ? '${letter}a${n.toString().padLeft(2, '0')}'
+                  : '${letter}a${n.toString().padLeft(2, '0')} has words',
         ];
         final harness = Harness(
           library: [
@@ -614,18 +620,10 @@ void main() {
           ],
         );
         await tester.pumpHarness(harness, area(), window: const Size(360, 800));
-        // From the end, where the list knows its whole length.
-        await tester.drag(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is Scrollable &&
-                widget.axisDirection == AxisDirection.down,
-          ),
-          const Offset(0, -20000),
-        );
-        await tester.pumpAndSettle();
 
-        await tester.tap(letter('M'));
+        for (final tap in taps) {
+          await tester.tap(letter(tap));
+        }
         await tester.pumpAndSettle();
 
         final viewport = tester.getRect(
@@ -636,13 +634,12 @@ void main() {
           ),
         );
         final first = find.ancestor(
-          of: find.text('Ma'),
+          of: find.text('${lands}a00'),
           matching: find.byType(ListTile),
         );
-        expect(tester.getRect(first).top, closeTo(viewport.top, 0.5));
-        expect(find.text('Ld with a longer name').hitTestable(), findsNothing);
-      },
-    );
+        expect(tester.getRect(first).top, closeTo(viewport.top, 1));
+      });
+    }
 
     testWidgets(
       'GivenNoArtistUnderALetter_WhenThatLetterIsTapped_ThenTheListStaysWhereItIs',
@@ -829,9 +826,11 @@ void main() {
       },
     );
 
-    testWidgets(
-      'GivenALongArtistNameOnAPhone_WhenTheRowsAreDrawn_ThenItTakesTwoLinesBeforeItIsCut',
-      (tester) async {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('GivenNamesOfOneAndTwoLinesOnAPhone_WhenTheRowsAreDrawn_ThenEveryRowIsOneHeight'
+          ' (text scale $scale)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final harness = Harness(
           library: [
             entry(id: '1', title: 'One', artist: 'Ash', album: 'Short'),
@@ -846,23 +845,35 @@ void main() {
 
         await tester.pumpHarness(harness, area(), window: const Size(360, 800));
 
+        expect(tester.takeException(), isNull);
         RenderParagraph name(String text) =>
             tester.renderObject<RenderParagraph>(find.text(text));
         Finder row(String text) =>
             find.ancestor(of: find.text(text), matching: find.byType(ListTile));
-        final short = name('Ash');
-        final long = name('Harbour Lights Orchestra');
+        const long = 'Harbour Lights Orchestra';
         // The short name on one line, the long one on two and then cut.
-        expect(short.didExceedMaxLines, isFalse);
-        expect(long.size.height, closeTo(short.size.height * 2, 0.5));
-        expect(long.didExceedMaxLines, isTrue);
-        // Its row grows for it, and the buttons stay centred on each row.
+        expect(name('Ash').didExceedMaxLines, isFalse);
         expect(
-          tester.getSize(row('Harbour Lights Orchestra')).height,
-          greaterThan(tester.getSize(row('Ash')).height),
+          name(long).size.height,
+          closeTo(name('Ash').size.height * 2, 0.5),
         );
-        for (final text in ['Ash', 'Harbour Lights Orchestra']) {
+        expect(name(long).didExceedMaxLines, isTrue);
+        // One height for both rows, which the letter bar's jump counts on.
+        expect(
+          tester.getSize(row('Ash')).height,
+          tester.getSize(row(long)).height,
+        );
+        for (final text in ['Ash', long]) {
           final tile = tester.getRect(row(text));
+          // The name and its line, a pair centred on the row.
+          final top = tester.getRect(find.text(text)).top;
+          final bottom = tester
+              .getRect(
+                find.descendant(of: row(text), matching: find.text('1 track')),
+              )
+              .bottom;
+          expect((top + bottom) / 2, closeTo(tile.center.dy, 0.5));
+          // The buttons stay centred on each row.
           for (final icon in [
             Icons.play_arrow,
             Icons.shuffle,
@@ -879,6 +890,30 @@ void main() {
             );
           }
         }
+      });
+    }
+
+    testWidgets(
+      'GivenALongArtistNameAt768_WhenTheRowsAreDrawn_ThenItIsOneLineAsBefore',
+      (tester) async {
+        final harness = Harness(
+          library: [
+            entry(
+              id: '1',
+              title: 'One',
+              artist: 'Harbour Lights Orchestra and the Long Name Players',
+              album: 'Long',
+            ),
+          ],
+        );
+
+        await tester.pumpHarness(harness, area(), window: const Size(768, 900));
+
+        final title = tester.renderObject<RenderParagraph>(
+          find.text('Harbour Lights Orchestra and the Long Name Players'),
+        );
+        expect(title.maxLines, 1);
+        expect(find.text('1 track'), findsOneWidget);
       },
     );
 

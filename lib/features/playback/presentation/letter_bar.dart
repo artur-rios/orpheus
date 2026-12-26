@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:bifrost_ui/bifrost_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -175,13 +174,10 @@ class _LetterBarState extends State<LetterBar> {
 
 /// A list beside its [LetterBar], and the jump from a letter to a row.
 ///
-/// A letter's first name is turned into a distance down the list without the
-/// rows in between ever being built: the whole length of the list, divided by
-/// its number of rows, is the height of an average one. Where the rows are not
-/// all one height (a long name takes two lines), that lands near the name
-/// rather than on it, and the jump is settled once the rows around it are
-/// laid out: the name's own row is found among them and the list moved onto
-/// it.
+/// Every row of the list is one height, and every row of tiles is one height,
+/// which is what lets a letter's first name be turned into a distance down the
+/// list without the rows in between ever being built: the whole length of the
+/// list, divided by its number of rows, is the height of one.
 class LetterIndexedScroll extends StatefulWidget {
   /// Creates the list and its strip.
   const LetterIndexedScroll({
@@ -255,66 +251,6 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
     _controller.jumpTo(
       target.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
-    _settle(index, _settleTries);
-  }
-
-  /// How many frames a jump may take to settle on its row: one where the
-  /// average lands among the rows around it, a few where it lands further.
-  static const int _settleTries = 8;
-
-  /// Once the frame is laid out, moves the list onto the row of [index], or
-  /// towards it where the rows laid out do not reach it yet.
-  void _settle(int index, int tries) {
-    if (tries == 0) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_controller.hasClients) return;
-      final list = _rowsOf(context.findRenderObject());
-      final first = list?.firstChild;
-      if (list == null || first == null) return;
-
-      RenderBox? found;
-      var last = first;
-      for (RenderBox? child = first; child != null;) {
-        if (list.indexOf(child) == index) found = child;
-        last = child;
-        child = list.childAfter(child);
-      }
-
-      final position = _controller.position;
-      final before = list.constraints.precedingScrollExtent;
-      final double target;
-      if (found != null) {
-        target = before + list.childScrollOffset(found)!;
-      } else if (index < list.indexOf(first)) {
-        target =
-            before +
-            list.childScrollOffset(first)! -
-            position.viewportDimension;
-      } else {
-        target = before + list.childScrollOffset(last)! + last.size.height;
-      }
-
-      final clamped = target.clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      if (clamped == position.pixels) return;
-      _controller.jumpTo(clamped);
-      if (found == null) _settle(index, tries - 1);
-    });
-  }
-
-  /// The list's sliver of rows or tiles, under [node].
-  static RenderSliverMultiBoxAdaptor? _rowsOf(RenderObject? node) {
-    if (node == null || node is RenderSliverMultiBoxAdaptor) {
-      return node as RenderSliverMultiBoxAdaptor?;
-    }
-
-    RenderSliverMultiBoxAdaptor? found;
-    node.visitChildren((child) => found ??= _rowsOf(child));
-
-    return found;
   }
 
   @override

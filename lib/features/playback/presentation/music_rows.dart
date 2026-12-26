@@ -120,6 +120,11 @@ class _GroupRows extends ConsumerWidget {
         // to be drilled in with — a compilation drilled in by one performer
         // would open on a record of one track.
         final artist = group.entries.first.albumArtist;
+        final name = musicGroupName(group, l10n, kind: kind);
+        final line = kind == MusicGroupKind.album
+            ? artist ?? l10n.musicUnknownArtist
+            : l10n.musicTrackCount(group.entries.length);
+        final phone = ThreeButtonRow.onPhone(context);
 
         return MusicGroupMenu(
           group: group,
@@ -128,19 +133,16 @@ class _GroupRows extends ConsumerWidget {
             contentPadding: ThreeButtonRow.padding(context),
             horizontalTitleGap: ThreeButtonRow.gap(context),
             leading: _GroupArt(group: group, kind: kind, side: 44),
-            // Two lines before it is cut, the second only where the name
-            // needs it, and the row grows for it: on a phone, the three
-            // buttons beside it leave a name a word or two a line. Its
-            // buttons stay centred on it, and the letter bar settles its
-            // jump on the row whatever height the rows above it are.
-            title: ThreeButtonRow.name(musicGroupName(group, l10n, kind: kind)),
-            subtitle: Text(
-              kind == MusicGroupKind.album
-                  ? artist ?? l10n.musicUnknownArtist
-                  : l10n.musicTrackCount(group.entries.length),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            // One height for every row, so the letter bar's jump lands on
+            // its row: on a phone the name and its line as a pair in a box
+            // two name lines high, and from the medium tier up one line
+            // apiece.
+            title: phone
+                ? ThreeButtonRow.pair(context, name: name, line: line)
+                : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: phone
+                ? null
+                : Text(line, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: _GroupActions(group: group, kind: kind, menu: menu),
             // Drilling in rather than playing: playing a whole artist or
             // record is on the buttons beside it, where it is a decision
@@ -155,39 +157,93 @@ class _GroupRows extends ConsumerWidget {
   }
 }
 
-/// What a row carrying play, shuffle and its menu gives its name.
+/// What a row carrying play, shuffle and its menu gives its name on a
+/// phone.
 ///
-/// On a phone the three buttons and the letter bar leave the name about 50
-/// px between the tile's padding, which broke a name inside its words
-/// ("Harbo / ur Lig…"). There the room comes back from the padding rather
-/// than from the buttons: the tile starts 8 in and ends with the last
-/// button's own 12 around its glyph, and the gaps beside the name are 12.
-/// That leaves the name about 80 px, a word or two a line. From the medium
-/// tier up the rows keep the theme's.
+/// There the three buttons and the letter bar leave the name about 50 px
+/// between the tile's padding, which broke a name inside its words
+/// ("Harbo / ur Lig…"). The room comes back from the padding rather than
+/// from the buttons: the tile starts 8 in and ends with the last button's
+/// own 12 around its glyph, and the gaps beside the name are 12. That
+/// leaves the name about 80 px, a word or two a line, and it takes two
+/// lines before it is cut.
+///
+/// Every such row is one height all the same, so that a letter of the
+/// letter bar is a distance down the list ([LetterIndexedScroll]): the name
+/// and the line under it are a pair, centred in a box two name lines and
+/// one line high whatever the name needs. From the medium tier up the rows
+/// are as they were: the theme's padding and gap, and the row's own lines.
 abstract final class ThreeButtonRow {
+  /// Whether the rows are a phone's.
+  static bool onPhone(BuildContext context) =>
+      Breakpoint.from(context).usesBottomNavigation;
+
   /// The tile's padding: 8 at its start and none at its end on a phone, or
   /// `null` for the theme's.
-  static EdgeInsetsGeometry? padding(BuildContext context) =>
-      Breakpoint.from(context).usesBottomNavigation
+  static EdgeInsetsGeometry? padding(BuildContext context) => onPhone(context)
       ? const EdgeInsetsDirectional.only(start: BifrostSpace.s8)
       : null;
 
   /// The gap either side of the name: 12 on a phone, or `null` for the
   /// theme's.
   static double? gap(BuildContext context) =>
-      Breakpoint.from(context).usesBottomNavigation ? BifrostSpace.s12 : null;
+      onPhone(context) ? BifrostSpace.s12 : null;
 
-  /// The row's [name]: two lines before it is cut, at a space.
+  /// The tile's title on a phone: the row's [name] and its [line] under it,
+  /// as one pair, in the box of a two-line name and its line.
   ///
-  /// A name of one word is one line, cut with an ellipsis: on two it would
-  /// be broken inside the word, as a word wider than the line always is. A
-  /// longer name with such a word in it is still broken inside that word;
-  /// keeping it whole would mean measuring the name first.
-  static Widget name(String name) => Text(
-    name,
-    maxLines: name.trim().contains(' ') ? 2 : 1,
-    overflow: TextOverflow.ellipsis,
-  );
+  /// The name takes two lines before it is cut, at a space. A name of one
+  /// word is one line, cut with an ellipsis: on two it would be broken
+  /// inside the word, as a word wider than the line always is. A longer
+  /// name with such a word in it is still broken inside that word; keeping
+  /// it whole would mean measuring the name first.
+  ///
+  /// The line is drawn as the tile draws a subtitle, which it takes the
+  /// place of.
+  static Widget pair(
+    BuildContext context, {
+    required String name,
+    required String line,
+  }) {
+    final style =
+        ListTileTheme.of(context).subtitleTextStyle ??
+        Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: BifrostColors.of(context).muted);
+    Widget under(String text) => DefaultTextStyle(
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      child: Text(text),
+    );
+
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        // The box: two lines of the name's style and one of the line's, at
+        // the ambient text size, unseen and unread.
+        Visibility.maintain(
+          visible: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [const Text('\n', maxLines: 2), under(' ')],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              name,
+              maxLines: name.trim().contains(' ') ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            under(line),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// The tiles.

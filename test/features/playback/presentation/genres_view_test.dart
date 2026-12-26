@@ -536,4 +536,29 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'GivenALongGenreNameAt768_WhenTheRowsAreDrawn_ThenItIsWholeAsBefore',
+    (tester) async {
+      const long =
+          'Progressive Electronic Ambient Soundscapes for Long Winter Nights';
+      final harness = Harness(
+        library: [
+          entry(
+            id: '1',
+            title: 'One',
+            artist: 'Ash',
+            album: 'A',
+            genres: const [long],
+          ),
+        ],
+      );
+
+      await tester.pumpHarness(harness, area(), window: const Size(768, 900));
+
+      final name = tester.renderObject<RenderParagraph>(find.text(long));
+      expect(name.maxLines, isNull);
+      expect(name.didExceedMaxLines, isFalse);
+    },
+  );
 }
