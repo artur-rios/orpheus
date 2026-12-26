@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1276,6 +1277,33 @@ void main() {
         expectFullScreenForm(tester, phoneWindow);
         expect(find.text('Your music'), findsOneWidget);
       },
+    );
+
+    testWidgets(
+      'GivenAPhoneAndALongFolderPath_WhenTheFoldersShow_ThenItsRemoveButtonIsAFullTargetAndNothingOverflows',
+      (tester) async {
+        // A path deep enough to wrap: the row's words take what the button
+        // leaves, and the button keeps its whole target beside them.
+        const long =
+            '/storage/emulated/0/Music/Some/Very/Deep/Folder/Of/Records';
+        await start(
+          tester,
+          build(folders: const [long], existing: const {long}),
+          zip(),
+          window: const Size(360, 740),
+        );
+
+        final remove = tester.getSize(
+          find.ancestor(
+            of: find.byTooltip('Remove $long'),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(remove.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
+        expect(remove.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets(

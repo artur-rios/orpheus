@@ -410,7 +410,6 @@ class _FolderRow extends StatelessWidget {
           ),
           if (onRemove != null)
             IconButton(
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close, size: 20),
               tooltip: removeTooltip,
               onPressed: onRemove,
