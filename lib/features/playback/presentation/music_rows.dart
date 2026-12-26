@@ -223,9 +223,14 @@ abstract final class ThreeButtonRow {
       alignment: AlignmentDirectional.centerStart,
       children: [
         // The box: two lines of the name's style and one of the line's, at
-        // the ambient text size, unseen and unread.
-        Visibility.maintain(
+        // the ambient text size, unseen and unread (the player reserves its
+        // lines the same way). `Visibility.maintain` would keep it in the
+        // row's label as blank lines.
+        Visibility(
           visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,

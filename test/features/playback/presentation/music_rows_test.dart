@@ -243,6 +243,28 @@ void main() {
     );
   }
 
+  // The phone's row reserves its height with an unseen box of blank lines,
+  // and a screen reader reads the row as it always has: the cover, the name,
+  // then its line, with nothing between them. From the medium tier up the
+  // row is still the one it was before the redesign, which reads the same.
+  for (final width in const [360.0, 768.0]) {
+    testWidgets(
+      'GivenTheArtistsAt${width.round()}_WhenARowIsRead_ThenItsLabelIsItsCoverNameAndLineAlone',
+      (tester) async {
+        await tester.pumpHarness(
+          Harness(library: library),
+          area(),
+          window: Size(width, 900),
+        );
+
+        expect(
+          tester.getSemantics(row('Ana Lua')).label,
+          'Album cover\nAna Lua\n19 tracks',
+        );
+      },
+    );
+  }
+
   group('the selection bar on a phone', () {
     // 129 songs: 128 picked leaves "Select all" in the bar, the tightest
     // the bar gets.
