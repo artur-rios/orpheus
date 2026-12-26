@@ -96,8 +96,11 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
         faults.add('Expected the window to show "$text", and it does not.');
       }
       // And what else the screen asks of its window, checked as it is about
-      // to be drawn.
-      final broken = screen.checks?.call(tester) ?? const <String>[];
+      // to be drawn; not of the old app, which the "before" set records as
+      // it was.
+      final broken = screenshotSet == 'before'
+          ? const <String>[]
+          : screen.checks?.call(tester) ?? const <String>[];
       faults.addAll(broken);
       if (missing.isEmpty && broken.isEmpty) {
         await capture(tester, screen.name, brightness);

@@ -88,7 +88,8 @@ class Screen {
   /// What else must hold in the window before the shot, beyond [expects]:
   /// each fault it returns fails the capture and leaves no picture, as a
   /// missing text does. For what only the application's own fonts can show,
-  /// since the suite draws in the test font. `null` for nothing more.
+  /// since the suite draws in the test font. `null` for nothing more. Not run
+  /// for the `before` set: the old app is drawn as it was, not judged.
   final List<String> Function(WidgetTester tester)? checks;
 }
 
@@ -638,9 +639,23 @@ final BatchPlan _batch = planBatch(
   _library,
 );
 
+/// A batch of two records, none of them done: its badge says "0/2", where
+/// the digit drawn is narrower than the one its total puts in the done
+/// count's place in Geist ("2" against "0"). The two records are the first
+/// two of [_batch]'s.
+final BatchPlan _shortBatch = planBatch(
+  [for (final unit in _batch.units.take(2)) ...unit.songs],
+  _library,
+);
+
 /// [_app] with [_batch] running, its first lookup held for as long as the
 /// capture lasts.
-Future<Harness> _batchRunning(WidgetTester tester, ThemeMode mode) {
+Future<Harness> _batchRunning(WidgetTester tester, ThemeMode mode) =>
+    _running(tester, mode, _batch);
+
+/// [_app] with [plan] running, its first lookup held for as long as the
+/// capture lasts.
+Future<Harness> _running(WidgetTester tester, ThemeMode mode, BatchPlan plan) {
   final harness = _harness(mode);
   final lookup = Completer<void>();
   harness.metadata.hold = lookup.future;
@@ -654,7 +669,7 @@ Future<Harness> _batchRunning(WidgetTester tester, ThemeMode mode) {
     harness,
     before: (harness) => harness
         .read(batchAutofillControllerProvider.notifier)
-        .start(_batch, AutofillField.defaults),
+        .start(plan, AutofillField.defaults),
   );
 }
 
@@ -1132,7 +1147,15 @@ final List<Screen> screens = <Screen>[
     // sentence where the bar has the room.
     open: _batchRunning,
     expects: ['Harbour Lights Orchestra', '0/${_batch.units.length}'],
-    checks: _badgeClearOfTheNextAction,
+    checks: _badgeClearOfTheNextAction(_batch),
+  ),
+  Screen(
+    'shell-batch-short',
+    // The same, for a batch of two: the case where the badge's room was
+    // once measured too short (see `_badgeClearOfTheNextAction`).
+    open: (tester, mode) => _running(tester, mode, _shortBatch),
+    expects: ['Harbour Lights Orchestra', '0/${_shortBatch.units.length}'],
+    checks: _badgeClearOfTheNextAction(_shortBatch),
   ),
   const Screen(
     'preferences',
@@ -1233,19 +1256,32 @@ final List<Screen> screens = <Screen>[
   ),
 ];
 
-/// Whether the batch's badge, wherever the bar draws one, ends before the
+/// A check that [plan]'s badge, wherever the bar draws one, ends before the
 /// bar's next action begins.
 ///
 /// The suite checks this in the test font, where every digit is as wide as
-/// every other; in Geist "0" is wider than "2", and a badge measured on the
-/// wrong digits ran half a pixel over the statistics button at 768. So it is
-/// checked here, in the application's own fonts, too. At 768 the bar must
-/// draw the badge, so the check cannot pass by finding none.
-List<String> _badgeClearOfTheNextAction(WidgetTester tester) {
+/// every other; Geist's digits are not, so it is checked here, in the
+/// application's own fonts, too. The badge's room is measured at the widest
+/// the label can get, so what can go wrong is a measure that is not the
+/// widest:
+///
+/// - `shell-batch` (twelve records, "0/12" drawn) protects against the room
+///   being lost altogether. It cannot see a measure taken on the wrong
+///   digits: "12/12", the figure such a measure takes, is a whole glyph wider
+///   than the "0/12" drawn.
+/// - `shell-batch-short` (two records, "0/2" drawn) protects against that
+///   measure: there "2/2" is narrower than "0/2" in Geist, and a badge
+///   measured on it ran half a pixel over the statistics button at 768.
+///
+/// At 768 the bar must draw the badge, so the check cannot pass by finding
+/// none.
+List<String> Function(WidgetTester tester) _badgeClearOfTheNextAction(
+  BatchPlan plan,
+) => (tester) {
   final label = find.ancestor(
     of: find.descendant(
       of: find.byType(Badge),
-      matching: find.text('0/${_batch.units.length}'),
+      matching: find.text('0/${plan.units.length}'),
     ),
     matching: find.byType(Container),
   );
@@ -1267,7 +1303,7 @@ List<String> _badgeClearOfTheNextAction(WidgetTester tester) {
       "Expected the badge's label ($drawn) to end before the next action "
           '($after).',
   ];
-}
+};
 
 /// Pumps [screen] in the theme [mode], stored in the preferences as the
 /// owner stores it.
