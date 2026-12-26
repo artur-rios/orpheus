@@ -110,12 +110,17 @@ class _StatsStoryScreenState extends ConsumerState<StatsStoryScreen> {
 
     final l10n = AppLocalizations.of(context);
     final share = ref.read(storyShareProvider);
-    final messenger = ScaffoldMessenger.of(context);
+    // Told through the messenger the story was opened under, as it always
+    // was, from a context that outlives the awaits below: Bifrost's toast,
+    // with the error's icon where the picture could not be sent.
+    final host = Navigator.of(context, rootNavigator: true).context;
+    void say(String message, {BifrostTone tone = BifrostTone.neutral}) =>
+        BifrostToast.show(host, message, tone: tone);
 
     try {
       final png = await _render();
       if (png == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.storyShareFailed)));
+        say(l10n.storyShareFailed, tone: BifrostTone.error);
 
         return;
       }
@@ -126,15 +131,16 @@ class _StatsStoryScreenState extends ConsumerState<StatsStoryScreen> {
         text: l10n.storyMadeWith,
       );
 
-      final said = switch (outcome) {
-        StoryShareOutcome.shared => l10n.storyShared,
-        StoryShareOutcome.saved => l10n.storySaved,
-        StoryShareOutcome.failed => l10n.storyShareFailed,
+      switch (outcome) {
+        case StoryShareOutcome.shared:
+          say(l10n.storyShared);
+        case StoryShareOutcome.saved:
+          say(l10n.storySaved);
+        case StoryShareOutcome.failed:
+          say(l10n.storyShareFailed, tone: BifrostTone.error);
         // Nothing to say about a sheet the owner closed. They know.
-        StoryShareOutcome.cancelled => null,
-      };
-      if (said != null) {
-        messenger.showSnackBar(SnackBar(content: Text(said)));
+        case StoryShareOutcome.cancelled:
+          break;
       }
     } finally {
       if (mounted) {

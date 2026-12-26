@@ -32,29 +32,36 @@ class MusicStatsScreen extends ConsumerWidget {
     final stats = ref.watch(musicStatsControllerProvider);
     final controller = ref.read(musicStatsControllerProvider.notifier);
 
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, which takes a page's form (the display title and the
+    // taller toolbar from the medium class up, the glyphs on the page
+    // inset): it is an ordinary page, read from its top.
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.statsTitle),
-        actions: [
-          // Offered only where there is a story to tell. A button that opens
-          // an empty sequence of cards is a button that lies about what is
-          // behind it.
-          if (stats.value?.isEmpty == false)
-            IconButton(
-              tooltip: l10n.statsStory,
-              icon: const Icon(Icons.auto_stories_outlined),
-              onPressed: () => StatsStoryScreen.show(
-                context,
-                storyFrom(stats.requireValue),
+      backgroundColor: BifrostColors.of(context).background,
+      appBar: bifrostPageBar(
+        context,
+        AppBar(
+          title: Text(l10n.statsTitle),
+          actions: [
+            // Offered only where there is a story to tell. A button that opens
+            // an empty sequence of cards is a button that lies about what is
+            // behind it.
+            if (stats.value?.isEmpty == false)
+              IconButton(
+                tooltip: l10n.statsStory,
+                icon: const Icon(Icons.auto_stories_outlined),
+                onPressed: () => StatsStoryScreen.show(
+                  context,
+                  storyFrom(stats.requireValue),
+                ),
               ),
+            IconButton(
+              tooltip: l10n.statsReadAgain,
+              icon: const Icon(Icons.refresh),
+              onPressed: () => controller.readAgain(),
             ),
-          IconButton(
-            tooltip: l10n.statsReadAgain,
-            icon: const Icon(Icons.refresh),
-            onPressed: () => controller.readAgain(),
-          ),
-          const SizedBox(width: BifrostSpace.s8),
-        ],
+          ],
+        ),
       ),
       body: AsyncStateView<MusicStats>(
         value: stats,
@@ -78,38 +85,14 @@ class _NothingCounted extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.insights_outlined,
-                size: BifrostSpace.s32,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: BifrostSpace.s16),
-              Text(
-                l10n.statsEmptyTitle,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: BifrostSpace.s8),
-              Text(
-                l10n.statsEmptyBody,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+    // Bifrost's empty state, scrolling where it is taller than its room: on
+    // a small phone with large text the rule it states does not fit.
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.insights_outlined,
+        title: l10n.statsEmptyTitle,
+        message: l10n.statsEmptyBody,
       ),
     );
   }
@@ -125,8 +108,9 @@ class _Statistics extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // The page's inset on every side: a pushed page, with nothing under it.
     return ListView(
-      padding: const EdgeInsets.all(BifrostSpace.s16),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       children: [
         _Summary(stats: stats),
         const SizedBox(height: BifrostSpace.s24),
@@ -201,7 +185,7 @@ class _Total extends StatelessWidget {
             Text(
               label,
               style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: BifrostColors.of(context).muted,
               ),
             ),
           ],
@@ -239,26 +223,24 @@ class _Ranking extends StatelessWidget {
             child: Text(
               l10n.statsRankingEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: BifrostColors.of(context).muted,
               ),
             ),
           )
         else
+          // The position and the count in the theme's quiet style for a
+          // row's leading and trailing text, the name in its title's.
           for (final (index, line) in lines.indexed)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: Text(
-                '${index + 1}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              leading: Text('${index + 1}'),
+              title: Text(
+                line.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              title: Text(line.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: Text(
-                l10n.statsPlaysCount(line.plays),
-                style: theme.textTheme.bodySmall,
-              ),
+              trailing: Text(l10n.statsPlaysCount(line.plays)),
             ),
         const Divider(height: 1),
       ],
@@ -281,7 +263,7 @@ class _UntaggedNote extends StatelessWidget {
       child: Text(
         AppLocalizations.of(context).statsUntaggedNote(count),
         style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+          color: BifrostColors.of(context).muted,
         ),
       ),
     );
