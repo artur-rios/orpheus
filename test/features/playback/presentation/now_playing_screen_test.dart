@@ -152,6 +152,41 @@ void main() {
   );
 
   testWidgets(
+    'GivenRepeatOrTheWords_WhenTurnedOn_ThenTheirButtonSitsOnTheAccentsTint',
+    (tester) async {
+      await playing(tester);
+      final colours = AppTheme.light.extension<BifrostColors>()!;
+
+      /// The tone behind the button whose glyph is [icon], and the glyph's
+      /// colour.
+      (Color?, Color?) drawn(IconData icon) {
+        final glyph = find.byIcon(icon);
+        final ink = tester.widget<Ink>(
+          find.ancestor(of: glyph, matching: find.byType(Ink)).first,
+        );
+        final tone = (ink.decoration! as ShapeDecoration).color;
+        final button = tester.widget<IconButton>(
+          find.ancestor(of: glyph, matching: find.byType(IconButton)).first,
+        );
+
+        return (tone, button.color);
+      }
+
+      // Off: muted, nothing behind. Repeating the queue keeps the same
+      // glyph, so the tone is what tells it from off.
+      expect(drawn(Icons.repeat), (null, colours.muted));
+      expect(drawn(Icons.lyrics_outlined), (null, colours.muted));
+
+      await tester.tap(find.byIcon(Icons.repeat));
+      await tester.tap(find.byIcon(Icons.lyrics_outlined));
+      await tester.pumpAndSettle();
+
+      expect(drawn(Icons.repeat), (colours.accentTint, colours.accent));
+      expect(drawn(Icons.lyrics), (colours.accentTint, colours.accent));
+    },
+  );
+
+  testWidgets(
     'GivenAPhoneSizedWindow_WhenThePlayerIsOpened_ThenTheVolumeSliderIsLeftToTheHardwareKeys',
     (tester) async {
       final harness = Harness(library: library);
