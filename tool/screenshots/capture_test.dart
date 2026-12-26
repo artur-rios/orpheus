@@ -11,9 +11,15 @@
 // `screenshot_support.dart`), as does a screen whose window does not show the
 // texts its state is known by, or fails a check of its own; a capture that
 // fails leaves no picture. The desktop's first window (1280 x 820) is
-// checked as well, in the light theme, and not drawn. It
+// checked as well, in the light theme, and not drawn.
+//
+// With `--dart-define=README=true` the same run also retakes the README's two
+// pictures, the artists and a record opened, light, at the size they have
+// always had (945 x 820), into `docs/images/`. It
 // lives outside `test/` on purpose: `tools/test_bundles.dart` reads `test/`
 // only, so the suite never runs it, and it asserts nothing about the look.
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +35,19 @@ const List<Size> _sizes = <Size>[
 
 /// The size a first desktop launch opens at: checked, not drawn.
 const Size _firstWindow = Size(1280, 820);
+
+/// Whether the run also retakes the README's pictures:
+/// `--dart-define=README=true`.
+const bool _readme = bool.fromEnvironment('README');
+
+/// The size of the README's pictures.
+const Size _readmeWindow = Size(945, 820);
+
+/// The README's pictures: the screen each shows, and its file.
+const List<(String, String)> _readmePictures = <(String, String)>[
+  ('music-artists', 'docs/images/artists.png'),
+  ('music-album', 'docs/images/album.png'),
+];
 
 const List<(ThemeMode, Brightness)> _themes = <(ThemeMode, Brightness)>[
   (ThemeMode.light, Brightness.light),
@@ -51,29 +70,49 @@ void main() {
     }
   }
 
+  Screen named(String name) =>
+      screens.singleWhere((screen) => screen.name == name);
   _shoot(
-    screens.singleWhere((screen) => screen.name == 'music-artists'),
+    named('music-artists'),
     ThemeMode.light,
     Brightness.light,
     _firstWindow,
     drawn: false,
   );
+  if (_readme) {
+    for (final (name, path) in _readmePictures) {
+      _shoot(
+        named(name),
+        ThemeMode.light,
+        Brightness.light,
+        _readmeWindow,
+        to: File(path),
+      );
+    }
+  }
 }
 
-/// Draws [screen] in the theme [mode] and window [size], and writes it.
-/// Where [drawn] is false the screen is opened and checked, and nothing is
-/// written.
+/// Draws [screen] in the theme [mode] and window [size], and writes it: to
+/// the set's folder, or to [to] where it is given. Where [drawn] is false the
+/// screen is opened and checked, and nothing is written.
 void _shoot(
   Screen screen,
   ThemeMode mode,
   Brightness brightness,
   Size size, {
+  File? to,
   bool drawn = true,
 }) {
   final width = size.width.round();
-  final shot = drawn
-      ? captureName(screen.name, brightness, width)
-      : '${captureName(screen.name, brightness, width)} (checked, not drawn)';
+  final shot = switch ((to, drawn)) {
+    (final File file, _) =>
+      '${captureName(screen.name, brightness, width)} '
+          '(${file.path})',
+    (null, false) =>
+      '${captureName(screen.name, brightness, width)} '
+          '(checked, not drawn)',
+    (null, true) => captureName(screen.name, brightness, width),
+  };
 
   testWidgets(shot, (tester) async {
     // flutter_test paints every elevation shadow as a solid black outline;
@@ -100,7 +139,15 @@ void _shoot(
       debugDefaultTargetPlatformOverride = platform;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
     }
-    discardCapture(screen.name, brightness, width);
+    void discard() {
+      if (to == null) {
+        discardCapture(screen.name, brightness, width);
+      } else if (to.existsSync()) {
+        to.deleteSync();
+      }
+    }
+
+    discard();
 
     // What the framework reports while the screen is drawn is kept here and
     // sorted below, rather than failing the test at the first overflow.
@@ -125,7 +172,7 @@ void _shoot(
           : screen.checks?.call(tester) ?? const <String>[];
       faults.addAll(broken);
       if (drawn && missing.isEmpty && broken.isEmpty) {
-        await capture(tester, screen.name, brightness);
+        await capture(tester, screen.name, brightness, to: to);
       }
     } on Object catch (error) {
       faults.add(describeFault(error));
@@ -155,7 +202,7 @@ void _shoot(
     if (faults.isNotEmpty) {
       // A picture of a capture that failed is not left to be mistaken for
       // the screen: it may have been written before the fault was reported.
-      discardCapture(screen.name, brightness, width);
+      discard();
       fail('$shot: ${faults.join('\n')}');
     }
   });

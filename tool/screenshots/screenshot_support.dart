@@ -168,14 +168,15 @@ Element _leaf(WidgetTester tester) {
 }
 
 /// Writes what the pumped window shows to
-/// `build/screenshots/<set>/<name>_<theme>_<width>.png`, at one pixel per
-/// logical pixel. Fails unless the app resolved the [brightness] asked for:
-/// the capture would be written under the wrong name.
+/// `build/screenshots/<set>/<name>_<theme>_<width>.png`, or to [to] where it
+/// is given, at one pixel per logical pixel. Fails unless the app resolved the
+/// [brightness] asked for: the capture would be written under the wrong name.
 Future<void> capture(
   WidgetTester tester,
   String name,
-  Brightness brightness,
-) async {
+  Brightness brightness, {
+  File? to,
+}) async {
   await settleImages(tester);
 
   final view = tester.view;
@@ -188,7 +189,7 @@ Future<void> capture(
       '${themeName(resolved)} one.',
     );
   }
-  final file = _captureFile(name, resolved, size.width.round());
+  final file = to ?? _captureFile(name, resolved, size.width.round());
   final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
 
   await tester.runAsync(() async {
