@@ -302,38 +302,6 @@ void main() {
   }
 
   testWidgets(
-    'GivenASelectionOnASmallPhoneWithLargeText_WhenTheBarShows_ThenNothingOverflows',
-    (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final harness = Harness(library: [a, b, c, d]);
-      await tester.pumpHarness(harness, area(), window: const Size(360, 640));
-      await tester.tap(find.text('Songs'));
-      await tester.pumpAndSettle();
-
-      await tester.longPress(row('Bravo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Select all'));
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('4 selected'), findsOneWidget);
-      for (final tooltip in [
-        'Stop selecting',
-        'Edit tags…',
-        'Add to playlist…',
-      ]) {
-        final button = find.byTooltip(tooltip);
-        expect(button, findsOneWidget, reason: tooltip);
-        expect(
-          tester.getSize(button).height,
-          greaterThanOrEqualTo(BifrostSizes.minTarget),
-        );
-      }
-    },
-  );
-
-  testWidgets(
     'GivenNothingSelected_WhenARowIsShiftClicked_ThenItIsSelectedAndNothingPlays',
     (tester) async {
       final harness = await songs(tester);

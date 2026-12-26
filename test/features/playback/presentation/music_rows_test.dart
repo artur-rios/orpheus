@@ -211,4 +211,132 @@ void main() {
       },
     );
   }
+
+  group('the selection bar on a phone', () {
+    // 129 songs: 128 picked leaves "Select all" in the bar, the tightest
+    // the bar gets.
+    final songs = [
+      for (var n = 0; n < 129; n++)
+        entry(
+          id: 's$n',
+          title: 'Song ${n.toString().padLeft(3, '0')}',
+          artist: 'Band',
+          album: 'Record',
+          track: n + 1,
+        ),
+    ];
+
+    /// The Songs view at 360 × 640 in [locale], with [picked] songs picked.
+    Future<void> pick(
+      WidgetTester tester,
+      int picked, {
+      Locale locale = const Locale('en'),
+    }) async {
+      await tester.pumpHarness(
+        Harness(library: songs),
+        area(),
+        window: const Size(360, 640),
+        locale: locale,
+      );
+      await tester.tap(
+        find.text(locale.languageCode == 'en' ? 'Songs' : 'Faixas'),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(row('Song 000'));
+      await tester.pumpAndSettle();
+      if (picked == 128) {
+        await tester.tap(
+          find.byTooltip(
+            locale.languageCode == 'en' ? 'Select all' : 'Selecionar tudo',
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(row('Song 000'));
+        await tester.pumpAndSettle();
+      } else {
+        for (var n = 1; n < picked; n++) {
+          await tester.tap(row('Song ${n.toString().padLeft(3, '0')}'));
+          await tester.pumpAndSettle();
+        }
+      }
+    }
+
+    /// The count's paragraph, as drawn and as laid out, and its box.
+    ({RenderParagraph text, Rect drawn, Rect box}) countOf(
+      WidgetTester tester,
+      String count,
+    ) => (
+      text: tester.renderObject<RenderParagraph>(find.text(count)),
+      drawn: tester.getRect(find.text(count)),
+      box: tester.getRect(
+        find
+            .ancestor(of: find.text(count), matching: find.byType(Expanded))
+            .first,
+      ),
+    );
+
+    testWidgets(
+      'GivenThreePickedOnA360Phone_WhenTheBarShows_ThenTheCountIsWholeAtItsNaturalSize',
+      (tester) async {
+        await pick(tester, 3);
+
+        final count = countOf(tester, '3 selected');
+        expect(count.text.didExceedMaxLines, isFalse);
+        // Not scaled: drawn as wide as it is laid out.
+        expect(count.drawn.width, closeTo(count.text.size.width, 0.01));
+        expect(count.drawn.right, lessThanOrEqualTo(count.box.right));
+        expect(find.byTooltip('Select all'), findsOneWidget);
+      },
+    );
+
+    for (final (locale, text) in const [
+      (Locale('en'), '128 selected'),
+      (Locale('pt', 'BR'), '128 selecionadas'),
+    ]) {
+      testWidgets(
+        'GivenAThreeDigitCountOnA360Phone_WhenTheBarShows_ThenItIsWhole'
+        ' (${locale.languageCode})',
+        (tester) async {
+          await pick(tester, 128, locale: locale);
+
+          final count = countOf(tester, text);
+          expect(count.text.didExceedMaxLines, isFalse);
+          // Whole inside its box, drawn smaller where it must be.
+          expect(count.drawn.left, greaterThanOrEqualTo(count.box.left));
+          expect(count.drawn.right, lessThanOrEqualTo(count.box.right + 0.01));
+          expect(
+            find.byTooltip(
+              locale.languageCode == 'en' ? 'Select all' : 'Selecionar tudo',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+
+    testWidgets(
+      'GivenAThreeDigitCountOnA360PhoneWithLargeText_WhenTheBarShows_ThenNothingOverflowsAndItIsWhole',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await pick(tester, 128);
+
+        expect(tester.takeException(), isNull);
+        final count = countOf(tester, '128 selected');
+        expect(count.text.didExceedMaxLines, isFalse);
+        expect(count.drawn.right, lessThanOrEqualTo(count.box.right + 0.01));
+        for (final tooltip in [
+          'Stop selecting',
+          'Select all',
+          'Edit tags…',
+          'Add to playlist…',
+        ]) {
+          final button = find.byTooltip(tooltip);
+          expect(button, findsOneWidget, reason: tooltip);
+          expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        }
+      },
+    );
+  });
 }

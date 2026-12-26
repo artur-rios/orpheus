@@ -1121,6 +1121,16 @@ class SongSelectionBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final compact = actions.isNotEmpty && constraints.maxWidth < roomy;
+    // On a phone the bar's own gaps go to the count, which is its one
+    // readout: the buttons' 12 px around their glyphs keep them apart. What
+    // still does not fit is drawn smaller on its one line, never cut.
+    final phone = Breakpoint.from(context).usesBottomNavigation;
+    final count = Text(
+      l10n.musicSelectionCount(this.count),
+      style: theme.textTheme.titleSmall,
+      maxLines: 1,
+      overflow: phone ? null : TextOverflow.ellipsis,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: BifrostSpace.s4),
@@ -1131,13 +1141,15 @@ class SongSelectionBar extends StatelessWidget {
             icon: const Icon(Icons.close),
             onPressed: onStop,
           ),
-          const SizedBox(width: BifrostSpace.s8),
+          if (!phone) const SizedBox(width: BifrostSpace.s8),
           Expanded(
-            child: Text(
-              l10n.musicSelectionCount(count),
-              style: theme.textTheme.titleSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: phone
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: count,
+                  )
+                : count,
           ),
           // An icon, and the action without the count: the count is already
           // in the row, and a phone has no width to spend on saying it twice.
@@ -1148,7 +1160,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onSelectAll,
             ),
           ...actions,
-          const SizedBox(width: BifrostSpace.s4),
+          if (!phone) const SizedBox(width: BifrostSpace.s4),
           // What is done with the picked songs goes here, last in the row.
           if (compact)
             IconButton(
@@ -1161,7 +1173,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onEditTags,
               child: Text(l10n.tagEditAction),
             ),
-          const SizedBox(width: BifrostSpace.s8),
+          if (!phone) const SizedBox(width: BifrostSpace.s8),
         ],
       ),
     );
