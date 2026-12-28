@@ -36,10 +36,11 @@ final List<String> fontsUsed = <String>[];
 /// and Bifrost's Geist and JetBrains Mono, all from the application's
 /// `FontManifest.json` (`loadBifrostFonts` registers every family there).
 ///
-/// Nothing else: the theme's text names Geist and no fallback family, and the
-/// test engine falls back to no font by itself, so a glyph Geist lacks (the
-/// ✓ of the about-exports table) is drawn as a box, where a desktop or a
-/// phone would draw it in a font of the system's.
+/// Nothing else: a glyph Geist lacks (the ✓ of the about-exports table) is
+/// drawn from JetBrains Mono, the fallback the theme's text names, and the
+/// test engine falls back to no font by itself, so one that both lack is
+/// drawn as a box, where a desktop or a phone would draw it in a font of the
+/// system's.
 ///
 /// Fails unless the icons are found. Call it once, before the first frame;
 /// calling it again does nothing more.
