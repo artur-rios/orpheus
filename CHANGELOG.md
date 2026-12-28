@@ -45,9 +45,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On a phone, an artist's or a record's name in a list is no longer cut after a few letters (“Harb…”): the row gives
   it two lines, broken at a space, and every row of the list keeps the same height.
 - On a phone, the tiles of the Albums grid fit their buttons: each tile's ⋮ menu was cut off at its edge.
-- With the system's text set large, a button keeps room above and below its words, and grows with them, where they
-  used to touch its edges; and on a phone the statistics' title, *What you listen to*, takes a second line instead of
-  being cut (“What you li…”).
+- With the system's text set large, an outlined button, such as *Shuffle* or *Scan now*, leaves room above and below
+  its words, where it used to fit them tightly.
+- On a phone with the system's text set large, the statistics' title, *What you listen to*, takes a second line instead
+  of being cut short.
 
 ## [1.8.3] - 2026-11-25
 
