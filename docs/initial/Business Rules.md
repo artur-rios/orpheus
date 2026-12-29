@@ -193,15 +193,16 @@ screen says why.
 **BR-25 — A preference applies immediately and is written behind.** A
 preference that applied but could not be persisted is reported, not swallowed.
 
-**BR-26 — Every colour comes from the theme's single seed.** No colour literal
-exists outside the theme.
+**BR-26 — Every colour comes from the theme.** The theme is Bifrost's, in
+Orpheus' accent; no colour literal exists outside it.
 
 **BR-27 — Both language catalogs stay complete.** A missing translation is a
 build failure, not a string that renders as its key.
 
-**BR-28 — The arrangement follows the window, not the platform.** A rail where
-there is width for one, a bar across the bottom where there is not — decided by
-width at every size, not by which operating system is running.
+**BR-28 — The arrangement follows the window, not the platform.** Down the
+side where there is width for it — a rail, and a sidebar where there is more —
+and a bar across the bottom where there is not, decided by width at every size,
+not by which operating system is running.
 
 ## 9. Lyrics
 

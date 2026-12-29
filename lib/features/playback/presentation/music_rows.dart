@@ -1,19 +1,21 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/breakpoints.dart';
 import '../../autofill/application/autofill_controller.dart';
 import '../../autofill/presentation/autofill_launcher.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
 import '../../playlists/presentation/add_to_playlist.dart';
+import '../../shell/presentation/page_end.dart';
 import '../../tag_editor/presentation/edit_tags_launcher.dart';
 import '../application/audio_playback_controller.dart';
 import '../application/song_selection_controller.dart';
@@ -106,6 +108,7 @@ class _GroupRows extends ConsumerWidget {
 
     return ListView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       itemCount: groups.length,
       itemBuilder: (context, index) {
         final group = groups[index];
@@ -117,27 +120,29 @@ class _GroupRows extends ConsumerWidget {
         // to be drilled in with — a compilation drilled in by one performer
         // would open on a record of one track.
         final artist = group.entries.first.albumArtist;
+        final name = musicGroupName(group, l10n, kind: kind);
+        final line = kind == MusicGroupKind.album
+            ? artist ?? l10n.musicUnknownArtist
+            : l10n.musicTrackCount(group.entries.length);
+        final phone = ThreeButtonRow.onPhone(context);
 
         return MusicGroupMenu(
           group: group,
           kind: kind,
           builder: (context, menu) => ListTile(
+            contentPadding: ThreeButtonRow.padding(context),
+            horizontalTitleGap: ThreeButtonRow.gap(context),
             leading: _GroupArt(group: group, kind: kind, side: 44),
-            // One line apiece, so every row is the same height: a long name
-            // wrapping onto a second line would make one row taller than the
-            // rest, and the letter bar's jump relies on them all matching.
-            title: Text(
-              musicGroupName(group, l10n, kind: kind),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              kind == MusicGroupKind.album
-                  ? artist ?? l10n.musicUnknownArtist
-                  : l10n.musicTrackCount(group.entries.length),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            // One height for every row, so the letter bar's jump lands on
+            // its row: on a phone the name and its line as a pair in a box
+            // two name lines high, and from the medium tier up one line
+            // apiece.
+            title: phone
+                ? ThreeButtonRow.pair(context, name: name, line: line)
+                : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: phone
+                ? null
+                : Text(line, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: _GroupActions(group: group, kind: kind, menu: menu),
             // Drilling in rather than playing: playing a whole artist or
             // record is on the buttons beside it, where it is a decision
@@ -148,6 +153,103 @@ class _GroupRows extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// What a row carrying play, shuffle and its menu gives its name on a
+/// phone.
+///
+/// There the three buttons and the letter bar leave the name about 50 px
+/// between the tile's padding, which broke a name inside its words
+/// ("Harbo / ur Lig…"). The room comes back from the padding rather than
+/// from the buttons: the tile starts 8 in and ends with the last button's
+/// own 12 around its glyph, and the gaps beside the name are 12. That
+/// leaves the name about 80 px, a word or two a line, and it takes two
+/// lines before it is cut.
+///
+/// Every such row is one height all the same, so that a letter of the
+/// letter bar is a distance down the list ([LetterIndexedScroll]): the name
+/// and the line under it are a pair, centred in a box two name lines and
+/// one line high whatever the name needs. From the medium tier up the rows
+/// are as they were: the theme's padding and gap, and the row's own lines.
+abstract final class ThreeButtonRow {
+  /// Whether the rows are a phone's.
+  static bool onPhone(BuildContext context) =>
+      Breakpoint.from(context).usesBottomNavigation;
+
+  /// The tile's padding: 8 at its start and none at its end on a phone, or
+  /// `null` for the theme's.
+  ///
+  /// A song's row ([SongTile]) takes it too, and [gap]: its ⋮ button beside
+  /// the tile ends the row as these rows' last button does.
+  static EdgeInsetsGeometry? padding(BuildContext context) => onPhone(context)
+      ? const EdgeInsetsDirectional.only(start: BifrostSpace.s8)
+      : null;
+
+  /// The gap either side of the name: 12 on a phone, or `null` for the
+  /// theme's.
+  static double? gap(BuildContext context) =>
+      onPhone(context) ? BifrostSpace.s12 : null;
+
+  /// The tile's title on a phone: the row's [name] and its [line] under it,
+  /// as one pair, in the box of a two-line name and its line.
+  ///
+  /// The name takes two lines before it is cut, at a space. A name of one
+  /// word is one line, cut with an ellipsis: on two it would be broken
+  /// inside the word, as a word wider than the line always is. A longer
+  /// name with such a word in it is still broken inside that word; keeping
+  /// it whole would mean measuring the name first.
+  ///
+  /// The line is drawn as the tile draws a subtitle, which it takes the
+  /// place of.
+  static Widget pair(
+    BuildContext context, {
+    required String name,
+    required String line,
+  }) {
+    final style =
+        ListTileTheme.of(context).subtitleTextStyle ??
+        Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: BifrostColors.of(context).muted);
+    Widget under(String text) => DefaultTextStyle(
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      child: Text(text),
+    );
+
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        // The box: two lines of the name's style and one of the line's, at
+        // the ambient text size, unseen and unread (the player reserves its
+        // lines the same way). `Visibility.maintain` would keep it in the
+        // row's label as blank lines.
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [const Text('\n', maxLines: 2), under(' ')],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              name,
+              maxLines: name.trim().contains(' ') ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            under(line),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -174,7 +276,7 @@ class _GroupGrid extends ConsumerWidget {
   static const double _extent = 200;
 
   /// The gap between two tiles, across and down.
-  static const double spacing = AppSpacing.sm;
+  static const double spacing = BifrostSpace.s8;
 
   /// How many tiles share a row at [width] — the count
   /// [SliverGridDelegateWithMaxCrossAxisExtent] arrives at for this grid.
@@ -185,10 +287,12 @@ class _GroupGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final muted = BifrostColors.of(context).muted;
     final controller = musicNavigatorOf(context, ref);
 
     return GridView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: _extent,
         // Taller than it is wide: the picture is square, and the caption and
@@ -231,7 +335,7 @@ class _GroupGrid extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: BifrostSpace.s8,
                     ),
                     child: Text(
                       musicGroupName(group, l10n, kind: kind),
@@ -242,15 +346,13 @@ class _GroupGrid extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: BifrostSpace.s8,
                     ),
                     child: Text(
                       kind == MusicGroupKind.album
                           ? artist ?? l10n.musicUnknownArtist
                           : l10n.musicTrackCount(group.entries.length),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -292,7 +394,12 @@ class _GroupArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final coverId = _coverOf(group);
-    final art = AlbumArt(coverId: coverId, side: side);
+    // Bifrost's cover corner, in the rows and on the tiles alike.
+    final art = AlbumArt(
+      coverId: coverId,
+      side: side,
+      radius: BifrostRadius.cover,
+    );
 
     return kind == MusicGroupKind.artist ? ClipOval(child: art) : art;
   }
@@ -749,11 +856,14 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
 
     if (entries.isEmpty && widget.emptyMessage != null) {
       return Center(
-        child: Text(
-          widget.emptyMessage!,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.all(BifrostSpace.s24),
+          child: Text(
+            widget.emptyMessage!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: BifrostColors.of(context).muted,
+            ),
           ),
         ),
       );
@@ -772,6 +882,7 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
     // The rows, scrolled by the letter bar's controller where there is one.
     Widget rows(ScrollController? scroll) => ListView.builder(
       controller: scroll,
+      padding: pageEndPadding(context),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
@@ -804,16 +915,21 @@ class _MusicTrackListState extends ConsumerState<MusicTrackList> {
             onTicked: () => _tap(entry, selecting: selecting),
             leading: widget.numbered
                 ? SizedBox(
-                    width: AppSpacing.xl,
+                    width: BifrostSpace.s32,
                     child: Text(
                       entry.metadata.track?.toString() ?? '',
                       textAlign: TextAlign.end,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      // A list tile's leading text: the small style, muted.
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: BifrostColors.of(context).muted,
                       ),
                     ),
                   )
-                : AlbumArt(coverId: entry.metadata.coverId, side: 44),
+                : AlbumArt(
+                    coverId: entry.metadata.coverId,
+                    side: 44,
+                    radius: BifrostRadius.cover,
+                  ),
             onTap: () => _tap(entry, selecting: selecting),
             // Touch and hold picks songs; the song's own menu is on
             // its ⋮ button and a right-click.
@@ -935,6 +1051,12 @@ class SongTile extends StatelessWidget {
 
     return ListTile(
       selected: ticked ?? false,
+      // A phone's name gets the room a three-button row gives its own: the
+      // row's ⋮ beside the tile carries its own space, as their last button
+      // does. The title stays one line, so every row of a list is one
+      // height.
+      contentPadding: ThreeButtonRow.padding(context),
+      horizontalTitleGap: ThreeButtonRow.gap(context),
       // Not `enabled: false`, which would also stop the row being picked.
       textColor: faded,
       leading: ticked != null
@@ -953,7 +1075,7 @@ class SongTile extends StatelessWidget {
           : Text(
               formatPlaybackPosition(length),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: faded ?? theme.colorScheme.onSurfaceVariant,
+                color: faded ?? BifrostColors.of(context).muted,
               ),
             ),
       onTap: onTap,
@@ -1013,9 +1135,19 @@ class SongSelectionBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final compact = actions.isNotEmpty && constraints.maxWidth < roomy;
+    // On a phone the bar's own gaps go to the count, which is its one
+    // readout: the buttons' 12 px around their glyphs keep them apart. What
+    // still does not fit is drawn smaller on its one line, never cut.
+    final phone = Breakpoint.from(context).usesBottomNavigation;
+    final count = Text(
+      l10n.musicSelectionCount(this.count),
+      style: theme.textTheme.titleSmall,
+      maxLines: 1,
+      overflow: phone ? null : TextOverflow.ellipsis,
+    );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.only(bottom: BifrostSpace.s4),
       child: Row(
         children: [
           IconButton(
@@ -1023,13 +1155,15 @@ class SongSelectionBar extends StatelessWidget {
             icon: const Icon(Icons.close),
             onPressed: onStop,
           ),
-          const SizedBox(width: AppSpacing.sm),
+          if (!phone) const SizedBox(width: BifrostSpace.s8),
           Expanded(
-            child: Text(
-              l10n.musicSelectionCount(count),
-              style: theme.textTheme.titleSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: phone
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: count,
+                  )
+                : count,
           ),
           // An icon, and the action without the count: the count is already
           // in the row, and a phone has no width to spend on saying it twice.
@@ -1040,7 +1174,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onSelectAll,
             ),
           ...actions,
-          const SizedBox(width: AppSpacing.xs),
+          if (!phone) const SizedBox(width: BifrostSpace.s4),
           // What is done with the picked songs goes here, last in the row.
           if (compact)
             IconButton(
@@ -1053,7 +1187,7 @@ class SongSelectionBar extends StatelessWidget {
               onPressed: onEditTags,
               child: Text(l10n.tagEditAction),
             ),
-          const SizedBox(width: AppSpacing.sm),
+          if (!phone) const SizedBox(width: BifrostSpace.s8),
         ],
       ),
     );
@@ -1226,7 +1360,7 @@ class SongRowMenu extends StatelessWidget {
     final own = MenuAnchor(
       menuChildren: ownItems,
       builder: (context, controller, _) {
-        final row = Row(
+        final buttoned = Row(
           children: [
             Expanded(child: child),
             IconButton(
@@ -1237,6 +1371,21 @@ class SongRowMenu extends StatelessWidget {
             ),
           ],
         );
+        // A picked row's tone across the whole of it, its menu button
+        // included, in the shape the theme gives a row: the tile's own
+        // tone stops at the tile, short of the button beside it.
+        final tile = ListTileTheme.of(context);
+        final row = picked == null
+            ? buttoned
+            : Ink(
+                decoration: ShapeDecoration(
+                  color:
+                      tile.selectedTileColor ??
+                      BifrostColors.of(context).container,
+                  shape: tile.shape ?? const Border(),
+                ),
+                child: buttoned,
+              );
 
         // The picked songs' menu answers the right-click instead, so this one
         // listens for none.

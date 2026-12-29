@@ -10,9 +10,9 @@ foundation issue (M-01).
 
 ```
 lib/
-  core/            themes, spacing, breakpoints, settings, failures, l10n,
-                   platform detection, logging, and the single composition
-                   root in core/di/providers.dart
+  core/            the theme (Bifrost's, in Orpheus' accent), breakpoints,
+                   settings, failures, l10n, platform detection, logging,
+                   and the single composition root in core/di/providers.dart
   features/
     library/       folders, scanning, tags, cover and catalog storage
     playback/      the queue, the engine and media-session boundaries,

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,7 +146,8 @@ class _Mosaic extends ConsumerWidget {
   }
 }
 
-/// What a playlist with nothing to draw shows.
+/// What a playlist with nothing to draw shows: the tones a missing sleeve
+/// has (see [AlbumArt]), so the two placeholders read alike.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({required this.side});
 
@@ -153,15 +155,15 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
 
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: colours.container,
       child: Center(
         child: Icon(
           Icons.playlist_play,
           size: side * 0.42,
-          color: theme.colorScheme.onSurfaceVariant,
+          color: colours.muted,
         ),
       ),
     );
@@ -174,5 +176,5 @@ class _Blank extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest);
+      ColoredBox(color: BifrostColors.of(context).container);
 }

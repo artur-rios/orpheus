@@ -1,6 +1,9 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/shell/presentation/async_state_view.dart';
 import 'package:orpheus/features/shell/presentation/shell_screen.dart';
 import 'package:orpheus/features/stats/domain/play_history.dart';
@@ -64,6 +67,89 @@ void main() {
 
       expect(find.text('Nothing counted yet'), findsOneWidget);
       expect(find.textContaining('four minutes'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenTheStatistics_WhenNothingIsCounted_ThenBifrostsEmptyStateShows',
+    (tester) async {
+      await tester.pumpHarness(harnessWith({}), const MusicStatsScreen());
+
+      final state = tester.widget<BifrostEmptyState>(
+        find.byType(BifrostEmptyState),
+      );
+      expect(state.icon, Icons.insights_outlined);
+      expect(state.title, 'Nothing counted yet');
+      expect(state.message, contains('four minutes'));
+    },
+  );
+
+  testWidgets(
+    'GivenTheStatistics_WhenNothingIsCountedOnASmallPhoneWithLargeText_ThenTheStateScrollsRatherThanOverflowing',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpHarness(
+        harnessWith({}),
+        const MusicStatsScreen(),
+        window: const Size(360, 640),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BifrostEmptyState), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenTheStatistics_WhenOpenedOnADesktop_ThenTheyAreAPlainPageWithTheirBarOnTheInset',
+    (tester) async {
+      await tester.pumpHarness(
+        harnessWith({library[0].file.path: 1}),
+        const MusicStatsScreen(),
+      );
+
+      final colours = AppTheme.light.extension<BifrostColors>()!;
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        colours.background,
+      );
+      // The display form a page's bar takes from the medium class up, its
+      // last action's glyph on the page inset.
+      expect(
+        tester.getSize(find.byType(AppBar)).height,
+        greaterThan(kToolbarHeight),
+      );
+      final inset = bifrostPageInset(
+        bifrostWindowClassFor(desktopWindow.width),
+      );
+      expect(
+        desktopWindow.width - tester.getRect(find.byIcon(Icons.refresh)).right,
+        inset,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenARanking_WhenTheScreenIsShown_ThenItsPositionsAndCountsAreTheListsQuietStyle',
+    (tester) async {
+      await tester.pumpHarness(
+        harnessWith({library[0].file.path: 5}),
+        const MusicStatsScreen(),
+      );
+
+      final muted = AppTheme.light.extension<BifrostColors>()!.muted;
+      Color? drawn(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style?.color;
+      final row = find.ancestor(
+        of: find.text('Airbag'),
+        matching: find.byType(ListTile),
+      );
+      expect(drawn(find.descendant(of: row, matching: find.text('1'))), muted);
+      expect(
+        drawn(find.descendant(of: row, matching: find.text('5 plays'))),
+        muted,
+      );
     },
   );
 

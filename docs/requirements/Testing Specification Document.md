@@ -93,7 +93,7 @@ checks is a comment.
 
 | Test | Rule |
 | --- | --- |
-| `test/core/theme/no_colour_literal_test.dart` | Every colour comes from the theme's single seed; nothing outside `lib/core/theme/` may declare one (`FR-UX-08`). |
+| `test/core/theme/no_colour_literal_test.dart` | Every colour comes from the theme, Bifrost's in Orpheus' accent; nothing outside `lib/core/theme/` may declare one (`FR-UX-08`). |
 | `test/core/l10n/catalog_parity_test.dart` | Both catalogs stay complete, every message carries a description, and a translation uses the same placeholders as its original (`FR-UX-09`). |
 
 ## 7. Fixtures

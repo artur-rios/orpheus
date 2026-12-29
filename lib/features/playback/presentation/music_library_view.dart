@@ -1,12 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/breakpoints.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
 import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_grouping.dart';
@@ -85,60 +84,25 @@ class MusicLibraryEmpty extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.library_music_outlined,
-                size: AppSpacing.xxl,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.musicEmpty,
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                l10n.musicEmptyHint,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              // The empty state is where an owner actually is when they need
-              // the folders screen, so it takes them there rather than telling
-              // them where to look for it.
-              FilledButton.icon(
-                onPressed: () => ref
-                    .read(shellControllerProvider.notifier)
-                    .go(ShellDestination.folders),
-                icon: const Icon(Icons.folder_open_outlined),
-                label: Text(l10n.foldersAdd),
-              ),
-            ],
-          ),
+    // Scrolling where it is taller than its room: on a small phone with
+    // large text, the controls above it leave less than it needs.
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.library_music_outlined,
+        title: l10n.musicEmpty,
+        message: l10n.musicEmptyHint,
+        // The empty state is where an owner actually is when they need the
+        // folders screen, so it takes them there rather than telling them
+        // where to look for it.
+        action: FilledButton.icon(
+          onPressed: () => ref
+              .read(shellControllerProvider.notifier)
+              .go(ShellDestination.folders),
+          icon: const Icon(Icons.folder_open_outlined),
+          label: Text(l10n.foldersAdd),
         ),
       ),
     );
   }
 }
-
-/// The width at which the music area stops showing its view labels in full.
-///
-/// Read by the shell to decide how much padding the area is given: the
-/// segmented control, the shuffle button and the layout switcher share one
-/// row, and below this they need every pixel of it.
-double musicAreaPadding(BuildContext context) =>
-    Breakpoint.from(context).usesBottomNavigation
-    ? AppSpacing.md
-    : AppSpacing.lg;

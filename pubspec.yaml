@@ -20,6 +20,15 @@ dependencies:
   # from one is not found by widgets from the other.
   material_ui: ^1.11.0
 
+  # The design system of the platform's apps: the theme, its fonts and the
+  # shared widgets. From its public mirror, which CI fetches without a
+  # credential (Bifrost's docs/adopting.md).
+  bifrost_ui:
+    git:
+      url: https://github.com/artur-rios/bifrost.git
+      path: packages/bifrost_ui
+      ref: 0.3.0
+
   # Composition root and state management. The same choice the Alexandria UI
   # made, for the same reason: the player outlives the screen that started it,
   # so the queue has to live somewhere that is not a widget.
@@ -126,3 +135,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # Orpheus' mark for the sidebar's brand, copied from Bifrost's rendered set
+  # (logos/orpheus/dist/flutter); its 2.0x/ and 3.0x/ variants beside it are
+  # found by Flutter's resolution-aware asset lookup.
+  assets:
+    - assets/brand/mark.png

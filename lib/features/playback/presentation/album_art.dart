@@ -1,10 +1,10 @@
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 
 /// A record's sleeve, or the glyph that stands in for one.
 ///
@@ -71,24 +71,25 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
 
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: colours.container,
       child: Icon(
         Icons.album_outlined,
         size: side * 0.42,
-        color: theme.colorScheme.onSurfaceVariant,
+        color: colours.muted,
       ),
     );
   }
 }
 
-/// A sleeve with a shadow under it, for the full player.
+/// The sleeve of the full player.
 ///
-/// The one flourish on that screen, and it earns its place: a sleeve lying
-/// flat on the surface reads as a swatch, where a sleeve with a shadow under
-/// it reads as an object being held up to be looked at.
+/// Flat, as Bifrost draws everything that does not float: the record lies on
+/// the page by its own tones, with the corner of a card. A type of its own
+/// all the same, so the player's sleeve is the one thing a test or a reader
+/// can find as such.
 class RaisedAlbumArt extends StatelessWidget {
   /// Creates the sleeve.
   const RaisedAlbumArt({required this.coverId, required this.side, super.key});
@@ -100,21 +101,6 @@ class RaisedAlbumArt extends StatelessWidget {
   final double side;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.md),
-        boxShadow: [
-          BoxShadow(
-            color: theme.colorScheme.shadow.withValues(alpha: 0.28),
-            blurRadius: side * 0.10,
-            offset: Offset(0, side * 0.035),
-          ),
-        ],
-      ),
-      child: AlbumArt(coverId: coverId, side: side, radius: AppSpacing.md),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AlbumArt(coverId: coverId, side: side, radius: BifrostRadius.card);
 }

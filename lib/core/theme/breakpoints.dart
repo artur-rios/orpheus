@@ -1,11 +1,16 @@
 import 'package:flutter/widgets.dart';
 
-/// The width thresholds at which the shell changes layout.
+/// The width thresholds at which the application changes its layout.
 ///
 /// Four tiers rather than the three a desktop-only application needs, because
 /// this one has a phone target: a 411-pixel screen is not a narrow desktop
 /// window with the labels taken off, it is a different arrangement — the
 /// destinations move to the bottom of the screen, where a thumb reaches them.
+///
+/// The thresholds are Bifrost's window classes (compact, medium, expanded and
+/// wide), so the shell's arrangement and the application's own content
+/// decisions change at the same widths. What the shell draws at each is
+/// Bifrost's; these tiers are what the content reads.
 ///
 /// The tiers are widths and nothing else. A narrow desktop window gets the
 /// phone arrangement, which is the point: there is one set of rules, and the
@@ -16,14 +21,14 @@ enum Breakpoint {
   phone,
 
   /// 600 up to 1023: a tablet, or a small desktop window. The destinations are
-  /// a rail of icons with tooltips.
+  /// a rail, its labels under the icons.
   compact,
 
-  /// 1024 up to 1439: the rail carries its labels beneath the icons.
+  /// 1024 up to 1439: the destinations are a sidebar, its labels beside the
+  /// icons and the brand at its head.
   medium,
 
-  /// 1440 and wider: the rail is extended, carrying its labels beside the
-  /// icons rather than beneath them.
+  /// 1440 and wider: the sidebar, as in [Breakpoint.medium].
   expanded;
 
   /// The narrowest desktop window the application supports, in logical pixels.
@@ -58,14 +63,6 @@ enum Breakpoint {
       of(MediaQuery.sizeOf(context).width);
 
   /// Whether the destinations are a bar across the bottom rather than a rail
-  /// down the side.
+  /// or a sidebar down the side.
   bool get usesBottomNavigation => this == Breakpoint.phone;
-
-  /// Whether the navigation rail shows labels alongside its icons.
-  bool get showsNavigationLabels =>
-      this == Breakpoint.medium || this == Breakpoint.expanded;
-
-  /// Whether the navigation rail is extended — labels *beside* the icons
-  /// rather than beneath them.
-  bool get usesExtendedNavigation => this == Breakpoint.expanded;
 }

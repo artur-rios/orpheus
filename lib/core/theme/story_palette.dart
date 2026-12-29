@@ -32,16 +32,17 @@ class StoryColours {
 
 /// The colours the story cards are drawn in.
 ///
-/// Derived from the same seed as everything else rather than picked per card.
+/// Derived from the theme's accent, as everything else is, rather than picked
+/// per card.
 /// A story is the one screen in this application that wants a different colour
 /// every few seconds, and the temptation is a list of hand-chosen brights —
 /// which is a second palette, drifting from the first the moment either
 /// changes.
 ///
-/// So the hue is rotated instead. Each card turns the seed's hue by a fixed
+/// So the hue is rotated instead. Each card turns the accent's hue by a fixed
 /// step, which gives cards that are plainly different from their neighbours
 /// and plainly from the same application; and the saturation and lightness are
-/// pinned, so no card comes out muddy or unreadable however the seed moves.
+/// pinned, so no card comes out muddy or unreadable however the accent moves.
 abstract final class StoryPalette {
   /// How far the hue turns from one card to the next, in degrees.
   ///
@@ -49,7 +50,7 @@ abstract final class StoryPalette {
   /// rather than cycling back onto a colour it has just shown.
   static const double _step = 47;
 
-  /// The colours for the card at [index], seeded from [scheme].
+  /// The colours for the card at [index], from [scheme]'s accent.
   static StoryColours forCard(int index, ColorScheme scheme) {
     final seed = HSLColor.fromColor(scheme.primary);
     final hue = (seed.hue + index * _step) % 360;

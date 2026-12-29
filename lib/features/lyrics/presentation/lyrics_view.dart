@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../shell/presentation/async_state_view.dart';
 import '../domain/lyrics.dart';
 
@@ -69,44 +69,21 @@ class LyricsPanel extends ConsumerWidget {
 /// to come from rather than only that there are none — and it says the other
 /// half too, because "no lyrics" in a music player usually means "not
 /// downloaded yet" and here it never will.
+///
+/// Bifrost's empty state, centred in the sleeve's room; where the text is
+/// too large for that room, it scrolls within it rather than spilling out.
 class _NoLyrics extends StatelessWidget {
   const _NoLyrics();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.lyrics_outlined,
-                size: AppSpacing.xl,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.lyricsNone,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                l10n.lyricsWhereTheyComeFrom,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.lyrics_outlined,
+        title: l10n.lyricsNone,
+        message: l10n.lyricsWhereTheyComeFrom,
       ),
     );
   }
@@ -230,20 +207,20 @@ class _LyricLinesState extends State<_LyricLines> {
         // Half a panel of padding at each end, so the first and the last line
         // can both sit in the middle where every other line does.
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xxl,
+          horizontal: BifrostSpace.s16,
+          vertical: BifrostSpace.s56,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!widget.lyrics.isSynced)
               Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                padding: const EdgeInsets.only(bottom: BifrostSpace.s16),
                 child: Text(
                   l10n.lyricsNotSynced,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: BifrostColors.of(context).muted,
                   ),
                 ),
               ),
@@ -281,26 +258,28 @@ class _Line extends StatelessWidget {
     // A timed gap between verses. It is kept as space rather than drawn,
     // which is what makes the highlight go out through an instrumental
     // instead of leaving the last line lit.
-    if (line.text.isEmpty) return const SizedBox(height: AppSpacing.lg);
+    if (line.text.isEmpty) return const SizedBox(height: BifrostSpace.s24);
 
+    // The line being sung in the accent and heavier, the others muted: the
+    // accent is the one thing on the sheet that says "now".
     final style = isActive
         ? theme.textTheme.titleMedium?.copyWith(
             color: theme.colorScheme.primary,
             fontWeight: FontWeight.w600,
           )
         : theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: BifrostColors.of(context).muted,
           );
 
     return InkWell(
       // A line with a time is a place in the track, so tapping it goes there.
       // A line without one is not, and stays plain text.
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(BifrostRadius.field),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.sm,
-          horizontal: AppSpacing.sm,
+          vertical: BifrostSpace.s8,
+          horizontal: BifrostSpace.s8,
         ),
         child: Text(line.text, textAlign: TextAlign.center, style: style),
       ),

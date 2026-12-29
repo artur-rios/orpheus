@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/index_letter.dart';
+import '../../shell/presentation/page_end.dart';
 
 /// A strip of letters beside a long list, and the jump each one makes.
 ///
@@ -31,7 +32,7 @@ class LetterBar extends StatefulWidget {
   static const Key bubbleKey = ValueKey('letter-bar-bubble');
 
   /// How wide the strip is.
-  static const double width = AppSpacing.lg;
+  static const double width = BifrostSpace.s24;
 
   @override
   State<LetterBar> createState() => _LetterBarState();
@@ -69,15 +70,19 @@ class _LetterBarState extends State<LetterBar> {
   }
 
   /// The bubble, to the left of the strip at the finger's height.
+  ///
+  /// It floats over the list, so it keeps the elevation the theme gives
+  /// what floats (a menu's).
   Widget _buildBubble(BuildContext context) {
     final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
     final letter = _current;
     final box = this.context.findRenderObject() as RenderBox?;
     if (letter == null || box == null || !box.attached) {
       return const SizedBox.shrink();
     }
 
-    const side = AppSpacing.xxl + AppSpacing.md;
+    const side = BifrostSizes.minTarget + BifrostSpace.s16;
     final strip = box.localToGlobal(Offset.zero) & box.size;
     final screen = MediaQuery.sizeOf(context);
     final top = (_fingerY - side / 2)
@@ -85,13 +90,13 @@ class _LetterBarState extends State<LetterBar> {
         .toDouble();
 
     return Positioned(
-      left: strip.left - side - AppSpacing.md,
+      left: strip.left - side - BifrostSpace.s16,
       top: top,
       child: IgnorePointer(
         child: Material(
           key: LetterBar.bubbleKey,
-          elevation: 4,
-          color: theme.colorScheme.primaryContainer,
+          elevation: theme.popupMenuTheme.elevation ?? 0,
+          color: colours.accentTint,
           shape: const CircleBorder(),
           child: SizedBox.square(
             dimension: side,
@@ -100,10 +105,8 @@ class _LetterBarState extends State<LetterBar> {
                 letter,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   color: widget.available.contains(letter)
-                      ? theme.colorScheme.onPrimaryContainer
-                      : theme.colorScheme.onPrimaryContainer.withValues(
-                          alpha: 0.38,
-                        ),
+                      ? colours.text
+                      : colours.muted,
                 ),
               ),
             ),
@@ -154,7 +157,7 @@ class _LetterBarState extends State<LetterBar> {
                               ? FontWeight.bold
                               : null,
                           color: widget.available.contains(letter)
-                              ? theme.colorScheme.primary
+                              ? BifrostColors.of(context).accent
                               : theme.disabledColor,
                         ),
                       ),
@@ -210,6 +213,10 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
   /// The width the list was last laid out at, for the grid's column count.
   double _width = 0;
 
+  /// The padding the list keeps after its last row (`pageEndPadding`), which
+  /// its length holds and its rows do not.
+  double _endPadding = 0;
+
   late Map<String, int> _starts = firstIndexByLetter(widget.names);
 
   @override
@@ -235,7 +242,9 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
     final rows = (widget.names.length / columns).ceil();
     if (rows == 0) return;
 
-    final length = position.maxScrollExtent + position.viewportDimension;
+    // The rows' length, without the padding after the last of them.
+    final length =
+        position.maxScrollExtent + position.viewportDimension - _endPadding;
     final stride = (length + widget.rowSpacing) / rows;
     final target = (index ~/ columns) * stride;
 
@@ -245,19 +254,28 @@ class _LetterIndexedScrollState extends State<LetterIndexedScroll> {
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            _width = constraints.maxWidth;
+  Widget build(BuildContext context) {
+    final end = pageEndPadding(context);
+    _endPadding = end.bottom;
 
-            return widget.builder(context, _controller);
-          },
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              _width = constraints.maxWidth;
+
+              return widget.builder(context, _controller);
+            },
+          ),
         ),
-      ),
-      LetterBar(available: _starts.keys.toSet(), onLetter: _jump),
-    ],
-  );
+        // Clear of the page's bottom edge as the list's last row is.
+        Padding(
+          padding: end,
+          child: LetterBar(available: _starts.keys.toSet(), onLetter: _jump),
+        ),
+      ],
+    );
+  }
 }

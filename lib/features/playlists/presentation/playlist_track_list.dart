@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -7,16 +8,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../autofill/presentation/batch_autofill_launcher.dart';
 import '../../library/domain/music_entry.dart';
 import '../../playback/application/song_selection_controller.dart';
 import '../../playback/presentation/album_art.dart';
 import '../../playback/presentation/music_display_name.dart';
 import '../../playback/presentation/music_rows.dart';
+import '../../shell/presentation/page_end.dart';
 import '../../tag_editor/presentation/edit_tags_launcher.dart';
 import '../domain/playlist.dart';
 import 'add_to_playlist.dart';
+import 'playlist_menu.dart';
 
 final Logger _log = Logger('playlists');
 
@@ -231,9 +233,9 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
   }
 
   /// Takes the entries [ids] out of the playlist, and answers whether that
-  /// was saved — said in a snackbar when it was not.
+  /// was saved — said in a toast when it was not.
   Future<bool> _remove(Set<String> ids) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final failed = AppLocalizations.of(context).playlistSaveFailed;
 
     try {
@@ -244,7 +246,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
       return true;
     } on Object catch (error) {
       _log.warning('Could not remove from ${widget.playlist.id}: $error');
-      messenger.showSnackBar(SnackBar(content: Text(failed)));
+      say(failed);
 
       return false;
     }
@@ -324,7 +326,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
   }
 
   Future<void> _store(String entryId, String? beforeEntryId) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final say = playlistToastFrom(context);
     final failed = AppLocalizations.of(context).playlistSaveFailed;
 
     try {
@@ -335,7 +337,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
       _log.warning('Could not reorder ${widget.playlist.id}: $error');
       // Back to the order that is stored.
       if (mounted) setState(() => _moved = null);
-      messenger.showSnackBar(SnackBar(content: Text(failed)));
+      say(failed);
     }
   }
 
@@ -343,6 +345,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
     final scope = _scope;
     final entries = _entries;
     final selection = ref.watch(songSelectionProvider);
@@ -357,12 +360,15 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
     if (selection.isActive) _schedulePrune();
 
     if (entries.isEmpty) {
+      // As every song list says it has none: muted, and clear of the
+      // page's edges on a phone.
       return Center(
-        child: Text(
-          widget.emptyMessage ?? l10n.playlistNoSongs,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.all(BifrostSpace.s24),
+          child: Text(
+            widget.emptyMessage ?? l10n.playlistNoSongs,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: colours.muted),
           ),
         ),
       );
@@ -412,7 +418,11 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
         picked: selecting ? isPicked : null,
         onTicked: () => _tap(index, selecting: selecting),
         greyed: song == null,
-        leading: AlbumArt(coverId: song?.metadata.coverId, side: 44),
+        leading: AlbumArt(
+          coverId: song?.metadata.coverId,
+          side: 44,
+          radius: BifrostRadius.cover,
+        ),
         onTap: () => _tap(index, selecting: selecting),
         onLongPress: () => controller.toggle(scope, entry.id),
       );
@@ -510,6 +520,7 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
               // screen reader.
               child: readOnly
                   ? ListView.builder(
+                      padding: pageEndPadding(context),
                       itemCount: entries.length,
                       itemBuilder: (context, index) => KeyedSubtree(
                         key: ValueKey(entries[index].id),
@@ -521,34 +532,36 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
                       // touch and hold picks songs here, as in every song
                       // list.
                       buildDefaultDragHandles: false,
+                      padding: pageEndPadding(context),
                       itemCount: entries.length,
                       onReorderItem: _reorder,
-                      itemBuilder: (context, index) => Row(
+                      itemBuilder: (context, index) => _HandledRow(
                         // By entry id: the same song twice is two rows, and
                         // each must keep its own place as they move.
                         key: ValueKey(entries[index].id),
-                        children: [
-                          Expanded(child: rowAt(index)),
-                          // Always drawn, and still while picking — but not
-                          // dragged then: two gestures on one row at once is
-                          // a bug farm.
-                          ReorderableDragStartListener(
-                            index: index,
-                            enabled: !selecting,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                              ),
-                              child: Icon(
-                                Icons.drag_handle,
-                                semanticLabel: l10n.playlistReorder,
-                                color: selecting
-                                    ? theme.disabledColor
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
+                        picked:
+                            selecting &&
+                            selection.paths.contains(entries[index].id),
+                        // Always drawn, and still while picking — but not
+                        // dragged then: two gestures on one row at once is
+                        // a bug farm.
+                        handle: ReorderableDragStartListener(
+                          index: index,
+                          enabled: !selecting,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: BifrostSpace.s8,
+                            ),
+                            child: Icon(
+                              Icons.drag_handle,
+                              semanticLabel: l10n.playlistReorder,
+                              color: selecting
+                                  ? theme.disabledColor
+                                  : colours.muted,
                             ),
                           ),
-                        ],
+                        ),
+                        child: rowAt(index),
                       ),
                     ),
             ),
@@ -566,5 +579,51 @@ class _PlaylistTrackListState extends ConsumerState<PlaylistTrackList> {
     return artist == null
         ? l10n.playlistMissing
         : l10n.playlistMissingBy(artist);
+  }
+}
+
+/// A reorderable song's row and its drag handle, toned as one while the
+/// song is picked.
+///
+/// The row inside tones itself and its menu button (see [SongRowMenu]); the
+/// handle is drawn beside it, and without this would sit on the page's tone
+/// just past the band. Same colour and shape as the row's own, so the two
+/// read as one.
+class _HandledRow extends StatelessWidget {
+  const _HandledRow({
+    required this.picked,
+    required this.handle,
+    required this.child,
+    super.key,
+  });
+
+  /// Whether the song is one of the picked ones.
+  final bool picked;
+
+  /// What the row is dragged by.
+  final Widget handle;
+
+  /// The row itself, short of its handle.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(child: child),
+        handle,
+      ],
+    );
+    if (!picked) return row;
+
+    final tile = ListTileTheme.of(context);
+
+    return Ink(
+      decoration: ShapeDecoration(
+        color: tile.selectedTileColor ?? BifrostColors.of(context).container,
+        shape: tile.shape ?? const Border(),
+      ),
+      child: row,
+    );
   }
 }

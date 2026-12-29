@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/batch_autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/batch_plan.dart';
@@ -15,6 +17,7 @@ import 'package:orpheus/features/library/domain/music_entry.dart';
 
 import '../../../support/batch_autofill_fixtures.dart';
 import '../../../support/fakes.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -190,6 +193,108 @@ void main() {
     expect(stateOf(harness).updated, 3);
     expect(find.textContaining('is paused'), findsNothing);
   });
+
+  testWidgets(
+    'GivenAPausedBatch_WhenThePageIsDrawn_ThenThePauseCarriesTheErrorIconBesideItsWords',
+    (tester) async {
+      final library = [...albumOf('Alpha'), ...albumOf('Beta')];
+      final harness = batchHarness(library);
+      harness.metadata.failure = MetadataSourceFailure.unreachable;
+      await finish(harness, library);
+
+      await show(tester, harness);
+
+      final words = find.text(
+        'MusicBrainz could not be reached. The autofill is paused.',
+      );
+      final icon = find.byIcon(Icons.error_outline);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.widget<Icon>(icon).color,
+        AppTheme.light.extension<BifrostColors>()!.error,
+      );
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      expect(
+        tester.getRect(icon).right,
+        lessThanOrEqualTo(tester.getRect(words).left),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenABatchThatNeedsTheOwner_WhenThePageIsDrawn_ThenThatRowCarriesAnIconAndWords',
+    (tester) async {
+      final (harness, _) = await aFinishedBatch(tester);
+
+      await show(tester, harness);
+
+      final row = find.widgetWithText(ListTile, 'Beta');
+      final words = find.descendant(
+        of: row,
+        matching: find.text('Not an official release'),
+      );
+      final icon = find.descendant(
+        of: row,
+        matching: find.byIcon(Icons.warning_amber),
+      );
+      expect(words, findsOneWidget);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.widget<Icon>(icon).color,
+        AppTheme.light.extension<BifrostColors>()!.warning,
+      );
+      // Beside the words, and not read out: the words say it.
+      expect(
+        tester.getRect(icon).right,
+        lessThanOrEqualTo(tester.getRect(words).left),
+      );
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      // Only the row that needs the owner carries it.
+      expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenTheBatchPage_WhenOpenedOnADesktop_ThenItIsAPlainPageWithItsTitleOnTheInset',
+    (tester) async {
+      final (harness, _) = await aFinishedBatch(tester);
+
+      await show(tester, harness, window: desktopWindow);
+
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppTheme.light.extension<BifrostColors>()!.background,
+      );
+      expect(
+        tester.getSize(find.byType(AppBar)).height,
+        greaterThan(kToolbarHeight),
+      );
+      final inset = bifrostPageInset(
+        bifrostWindowClassFor(desktopWindow.width),
+      );
+      expect(
+        tester
+            .getRect(
+              find.descendant(
+                of: find.byType(AppBar),
+                matching: find.text('Autofill'),
+              ),
+            )
+            .left,
+        inset,
+      );
+      expect(
+        tester.getRect(find.text('1 record updated, 1 needs you')).left,
+        inset,
+      );
+    },
+  );
 
   testWidgets('GivenFinished_WhenShown_ThenSummaryAndSectionsWithReasons', (
     tester,
@@ -382,6 +487,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Clear the list?'), findsOneWidget);
     expect(stateOf(harness).stage, BatchStage.finished);
+    // It forgets the records: the destructive look.
+    expect(confirmsDestructively(tester, 'Clear'), isTrue);
     await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
     await tester.pumpAndSettle();
 
@@ -401,6 +508,23 @@ void main() {
     expect(stateOf(harness).stage, BatchStage.finished);
     expect(stateOf(harness).needYou, 1);
   });
+
+  for (final how in Leaving.values) {
+    testWidgets(
+      'GivenTheClearQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenTheBatchStays',
+      (tester) async {
+        final (harness, _) = await aFinishedBatch(tester);
+        await show(tester, harness, window: questionPhoneWindow);
+
+        await tester.tap(find.text('Clear list'));
+        await tester.pumpAndSettle();
+        await leaveQuestion(tester, how, title: 'Clear the list?');
+
+        expect(stateOf(harness).stage, BatchStage.finished);
+        expect(stateOf(harness).needYou, 1);
+      },
+    );
+  }
 
   testWidgets('GivenTheRefusal_WhenShown_ThenTheAccessMessage', (tester) async {
     final library = albumOf('Alpha');

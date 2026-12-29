@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:orpheus/features/library/domain/library_access.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
 
 import '../../../support/batch_autofill_fixtures.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
@@ -116,6 +118,8 @@ void main() {
       expect(find.text('Autofill 5 songs?'), findsOneWidget);
       expect(find.textContaining('1 record, about 1 minute'), findsOneWidget);
       expect(find.textContaining("2 songs can't be changed"), findsOneWidget);
+      // It starts something, and destroys nothing: the ordinary look.
+      expect(confirmsDestructively(tester, 'Start'), isFalse);
       expect(find.text('Start'), findsOneWidget);
     },
   );
@@ -224,6 +228,8 @@ void main() {
       await controller.settled;
 
       await open(tester, harness, library);
+      // It forgets the records waiting: the destructive look.
+      expect(confirmsDestructively(tester, 'Start new'), isTrue);
       await tester.tap(find.text('Start new'));
       await tester.pumpAndSettle();
 
@@ -269,6 +275,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(access.openedSettings, isTrue);
+    },
+  );
+
+  testWidgets(
+    'GivenWriteAccessRefused_WhenConfirmed_ThenTheRefusalIsAToastInTheErrorTone',
+    (tester) async {
+      final library = [...albumOf('Alpha'), ...albumOf('Beta')];
+      final access = FakeLibraryAccess()
+        ..writeDecision = LibraryAccessDecision.denied;
+      final harness = batchHarness(library, access: access);
+
+      await open(tester, harness, library);
+      await answer(tester);
+
+      final toast = find.byType(SnackBar);
+      expect(toast, findsOneWidget);
+      // Bifrost's toast: floating, with the tone's icon before the words.
+      expect(
+        tester.widget<SnackBar>(toast).behavior,
+        SnackBarBehavior.floating,
+      );
+      expect(
+        find.descendant(
+          of: toast,
+          matching: find.byIcon(BifrostTone.error.icon),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

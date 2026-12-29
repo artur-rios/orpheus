@@ -1,11 +1,12 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../shell/presentation/page_end.dart';
 import 'album_art.dart';
 import 'music_display_name.dart';
 
@@ -23,15 +24,18 @@ class QueueView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final colours = BifrostColors.of(context);
     final state = ref.watch(audioPlaybackControllerProvider);
     final queue = state.queue;
 
     if (queue.isEmpty) {
       return Center(
-        child: Text(
-          l10n.queueEmpty,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.all(BifrostSpace.s24),
+          child: Text(
+            l10n.queueEmpty,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: colours.muted),
           ),
         ),
       );
@@ -41,7 +45,7 @@ class QueueView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
           child: Row(
             children: [
               Expanded(
@@ -54,7 +58,7 @@ class QueueView extends ConsumerWidget {
               Text(
                 l10n.queuePosition(queue.index + 1, queue.tracks.length),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: colours.muted,
                 ),
               ),
             ],
@@ -62,6 +66,7 @@ class QueueView extends ConsumerWidget {
         ),
         Expanded(
           child: ListView.builder(
+            padding: pageEndPadding(context),
             itemCount: queue.tracks.length,
             itemBuilder: (context, index) {
               final file = queue.tracks[index];
@@ -74,7 +79,11 @@ class QueueView extends ConsumerWidget {
 
               return ListTile(
                 selected: playing,
-                leading: AlbumArt(coverId: entry.metadata.coverId, side: 44),
+                leading: AlbumArt(
+                  coverId: entry.metadata.coverId,
+                  side: 44,
+                  radius: BifrostRadius.cover,
+                ),
                 title: Text(
                   musicTitleOf(entry, l10n),
                   maxLines: 1,
@@ -82,7 +91,7 @@ class QueueView extends ConsumerWidget {
                   style: skipped
                       ? TextStyle(
                           decoration: TextDecoration.lineThrough,
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: colours.muted,
                         )
                       : null,
                 ),
@@ -97,14 +106,14 @@ class QueueView extends ConsumerWidget {
                             ? Icons.graphic_eq
                             : Icons.pause_circle_outline,
                         semanticLabel: l10n.queueNowPlaying,
-                        color: theme.colorScheme.primary,
+                        color: colours.accent,
                       )
                     : Text(
                         entry.duration == null
                             ? ''
                             : formatPlaybackPosition(entry.duration!),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: colours.muted,
                         ),
                       ),
                 onTap: () => unawaited(

@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// Colours come from the theme, and from nowhere else.
 ///
 /// A rule nobody checks is a comment. This is the check: every colour in this
-/// application is derived from one seed in `lib/core/theme/`, which is what
-/// keeps the light and dark screens recognisably the same product — and what
-/// makes changing the palette one edit rather than a search.
+/// application comes from the theme in `lib/core/theme/`, Bifrost's in
+/// Orpheus' accent, which is what keeps the light and dark screens
+/// recognisably the same product — and what makes changing the palette one
+/// edit rather than a search.
 void main() {
   test(
     'GivenTheWholeApplication_WhenItIsScannedForColourLiterals_ThenTheyExistOnlyInTheThemeItself',
@@ -20,12 +21,12 @@ void main() {
         // Compared with forward slashes whatever the platform walks with.
         // Windows yields `lib\core\theme\app_theme.dart`, which matches
         // neither exclusion below as written — so this guard used to fail on
-        // the theme's own seed there, and would have skipped nothing in the
+        // the theme's own colour there, and would have skipped nothing in the
         // generated catalogs either.
         final path = entity.path.replaceAll(r'\', '/');
 
-        // The theme is where the seed lives, and the generated catalogs are
-        // not hand-written.
+        // The theme is where a colour may be declared, and the generated
+        // catalogs are not hand-written.
         if (path.startsWith('lib/core/theme/')) continue;
         if (path.contains('l10n/generated/')) continue;
 

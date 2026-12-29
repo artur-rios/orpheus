@@ -1,14 +1,15 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../playback/domain/music_layout.dart';
 import '../../playback/presentation/music_browser.dart';
 import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/page_end.dart';
 import '../domain/playlist.dart';
 import 'playlist_cover.dart';
 import 'playlist_menu.dart';
@@ -90,10 +91,13 @@ class _PlaylistList extends ConsumerWidget {
             MusicLayoutSwitcher(selected: layout),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         Expanded(
           child: CustomScrollView(
-            slivers: [_Playlists(playlists: playlists, layout: layout)],
+            slivers: [
+              _Playlists(playlists: playlists, layout: layout),
+              SliverPadding(padding: pageEndPadding(context)),
+            ],
           ),
         ),
       ],
@@ -127,7 +131,7 @@ class _Sections extends ConsumerWidget {
             ],
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+        const SliverToBoxAdapter(child: SizedBox(height: BifrostSpace.s8)),
         switch (autos) {
           AsyncData(:final value) => _Playlists(
             playlists: [for (final playlist in value) shownAs(playlist, l10n)],
@@ -135,7 +139,7 @@ class _Sections extends ConsumerWidget {
           ),
           _ => const SliverToBoxAdapter(child: _LoadingRow()),
         },
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        const SliverToBoxAdapter(child: SizedBox(height: BifrostSpace.s24)),
         SliverToBoxAdapter(
           child: Row(
             children: [
@@ -151,7 +155,7 @@ class _Sections extends ConsumerWidget {
             ],
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+        const SliverToBoxAdapter(child: SizedBox(height: BifrostSpace.s8)),
         switch (playlists) {
           AsyncData(:final value) when value.isNotEmpty => _Playlists(
             playlists: mostRecentFirst(value),
@@ -170,31 +174,30 @@ class _Sections extends ConsumerWidget {
             ),
           ),
         },
+        SliverPadding(padding: pageEndPadding(context)),
       ],
     );
   }
 }
 
 /// A section's heading in the tab.
+///
+/// In the title style and the text colour: the accent marks the primary
+/// action, the selected item and focus, and a heading is none of them.
 class _Heading extends StatelessWidget {
   const _Heading({required this.text});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(color: BifrostColors.of(context).text),
+    ),
+  );
 }
 
 /// What stands in for the auto playlists while the library is read.
@@ -203,7 +206,7 @@ class _LoadingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+    padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s16),
     child: Semantics(
       label: AppLocalizations.of(context).loading,
       child: const LinearProgressIndicator(),
@@ -246,7 +249,11 @@ class _Rows extends ConsumerWidget {
           key: ValueKey(playlist.id),
           playlist: playlist,
           builder: (context, menu) => ListTile(
-            leading: PlaylistCover(playlist: playlist, side: 44),
+            leading: PlaylistCover(
+              playlist: playlist,
+              side: 44,
+              radius: BifrostRadius.cover,
+            ),
             title: Text(playlist.name),
             subtitle: Text(l10n.playlistSongCount(playlist.entries.length)),
             trailing: _MenuButton(menu: menu),
@@ -272,13 +279,14 @@ class _Tiles extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final muted = BifrostColors.of(context).muted;
 
     return SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: _extent,
         childAspectRatio: 3 / 4,
-        mainAxisSpacing: AppSpacing.sm,
-        crossAxisSpacing: AppSpacing.sm,
+        mainAxisSpacing: BifrostSpace.s8,
+        crossAxisSpacing: BifrostSpace.s8,
       ),
       itemCount: playlists.length,
       itemBuilder: (context, index) {
@@ -300,13 +308,16 @@ class _Tiles extends ConsumerWidget {
                         builder: (context, constraints) => PlaylistCover(
                           playlist: playlist,
                           side: constraints.biggest.shortestSide,
+                          // Bifrost's cover corner, as the albums' tiles
+                          // have it.
+                          radius: BifrostRadius.cover,
                         ),
                       ),
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: BifrostSpace.s8,
                     ),
                     child: Text(
                       playlist.name,
@@ -317,12 +328,12 @@ class _Tiles extends ConsumerWidget {
                   ),
                   Row(
                     children: [
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: BifrostSpace.s8),
                       Expanded(
                         child: Text(
                           l10n.playlistSongCount(playlist.entries.length),
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: muted,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -376,18 +387,18 @@ class _NoPlaylists extends ConsumerWidget {
 
     if (inline) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s8),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 l10n.playlistEmpty,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: BifrostColors.of(context).muted,
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: BifrostSpace.s16),
             FilledButton.icon(
               onPressed: () => unawaited(startNewPlaylist(context, ref)),
               icon: const Icon(Icons.add),
@@ -398,33 +409,16 @@ class _NoPlaylists extends ConsumerWidget {
       );
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.playlist_play_outlined,
-                size: AppSpacing.xxl,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.playlistEmpty,
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                onPressed: () => unawaited(startNewPlaylist(context, ref)),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.playlistNew),
-              ),
-            ],
-          ),
+    // Bifrost's empty state, scrolling where it is taller than its room:
+    // on a small phone with large text the tab leaves it less than it needs.
+    return ShellStateScroll(
+      child: BifrostEmptyState(
+        icon: Icons.playlist_play_outlined,
+        title: l10n.playlistEmpty,
+        action: FilledButton.icon(
+          onPressed: () => unawaited(startNewPlaylist(context, ref)),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.playlistNew),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,7 @@ import 'package:orpheus/features/shell/presentation/preferences_dialog.dart';
 import 'package:orpheus/features/stats/application/play_recorder.dart';
 import 'package:orpheus/features/stats/domain/play_history.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
@@ -237,6 +239,12 @@ void main() {
       .selected;
 
   Future<void> choose(WidgetTester tester, String name, String label) async {
+    // Scrolled to first where it is below the fold, as an owner scrolls to
+    // it: on a phone the parts do not all fit at once.
+    if (inPart(name, label).hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(inPart(name, label));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(inPart(name, label));
     await tester.pumpAndSettle();
   }
@@ -1258,6 +1266,223 @@ void main() {
       expect(find.text('Restauração concluída'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('the form', () {
+    testWidgets(
+      'GivenAPhone_WhenRestoreOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+      (tester) async {
+        await start(tester, build(), zip(), window: phoneWindow);
+
+        expectFullScreenForm(tester, phoneWindow);
+        expect(find.text('Your music'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'GivenAPhoneAndALongFolderPath_WhenTheFoldersShow_ThenItsRemoveButtonIsAFullTargetAndNothingOverflows',
+      (tester) async {
+        // A path deep enough to wrap: the row's words take what the button
+        // leaves, and the button keeps its whole target beside them.
+        const long =
+            '/storage/emulated/0/Music/Some/Very/Deep/Folder/Of/Records';
+        await start(
+          tester,
+          build(folders: const [long], existing: const {long}),
+          zip(),
+          window: const Size(360, 740),
+        );
+
+        final remove = tester.getSize(
+          find.ancestor(
+            of: find.byTooltip('Remove $long'),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(remove.height, greaterThanOrEqualTo(BifrostSizes.minTarget));
+        expect(remove.width, greaterThanOrEqualTo(BifrostSizes.minTarget));
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'GivenADesktop_WhenRestoreOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+      (tester) async {
+        await start(tester, build(), zip());
+
+        expectCentredDialog(tester, desktopWindow);
+      },
+    );
+
+    testWidgets(
+      'GivenAnErrorInADialog_WhenItIsDrawn_ThenItCarriesAnIconBesideItsWords',
+      (tester) async {
+        await start(tester, build(), Uint8List.fromList(utf8.encode('hello')));
+
+        expectIconBeside(tester, find.text("This isn't an Orpheus backup"));
+      },
+    );
+
+    testWidgets(
+      'GivenEveryFolderTakenOut_WhenTheWarningIsDrawn_ThenItCarriesAnIconBesideItsWords',
+      (tester) async {
+        await start(tester, build(), zip());
+
+        await tester.tap(find.byTooltip('Remove /music'));
+        await tester.pumpAndSettle();
+
+        expectIconBeside(
+          tester,
+          find.textContaining('no songs can be matched'),
+          icon: Icons.warning_amber_outlined,
+        );
+      },
+    );
+
+    testWidgets(
+      'GivenAPhoneAtTwiceTheTextSize_WhenTheChoicesShow_ThenEveryPartIsReachedAndNothingOverflows',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const small = Size(360, 640);
+        await start(tester, build(), zip(), window: small);
+        await toChoices(tester);
+
+        final body = find
+            .descendant(
+              of: find.byType(RestoreScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        for (final name in ['playlists', 'history', 'preferences']) {
+          for (final label in ['Merge', 'Skip', 'Replace']) {
+            await tester.scrollUntilVisible(
+              inPart(name, label),
+              100,
+              scrollable: body,
+            );
+            expect(inPart(name, label).hitTestable(), findsOneWidget);
+          }
+        }
+        // Its answers stay in the window, below whatever was scrolled.
+        for (final action in ['Cancel', 'Restore']) {
+          expect(
+            tester.getRect(find.text(action)).bottom,
+            lessThanOrEqualTo(small.height),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  // Every way out of the restore, in each of its stages, does what it did
+  // before it was Bifrost's: back and a phone's close button leave it unless
+  // it is at work (scanning, restoring); a tap beside it and the escape key
+  // never do.
+  group('leaving it', () {
+    /// Brings the restore to [stage]; answers what finishes it afterwards.
+    Future<Future<void> Function()> reach(
+      WidgetTester tester,
+      String stage,
+      Size window,
+    ) async {
+      Future<void> nothing() async {}
+      switch (stage) {
+        case 'Folders':
+          await start(tester, build(), zip(), window: window);
+          expect(find.text('Your music'), findsOneWidget);
+          return nothing;
+        case 'Scanning':
+          final scanner = _GatedScanner(now);
+          await start(
+            tester,
+            build(scanner: scanner, emptyLibrary: true),
+            zip(),
+            window: window,
+          );
+          await tester.tap(find.text('Continue'));
+          await tester.pump();
+          await tester.pump();
+          expect(find.text('Scanning your music…'), findsOneWidget);
+          return () async {
+            scanner.finish();
+            await tester.pumpAndSettle();
+          };
+        case 'Choices':
+          await start(tester, build(), zip(), window: window);
+          await toChoices(tester);
+          return nothing;
+        case 'Restoring':
+          final harness = build();
+          await start(tester, harness, zip(), window: window);
+          await toChoices(tester);
+          final gate = Completer<void>();
+          harness.plays.writeGate = gate;
+          await tester.tap(find.text('Restore'));
+          await tester.pump();
+          await tester.pump();
+          expect(find.text('Restoring…'), findsOneWidget);
+          return () async {
+            gate.complete();
+            await tester.pumpAndSettle();
+          };
+        case 'Done':
+          await start(tester, build(), zip(), window: window);
+          await toChoices(tester);
+          await tapText(tester, 'Restore');
+          expect(find.text('Restore finished'), findsOneWidget);
+          return nothing;
+        case 'Failed':
+          await start(
+            tester,
+            build(),
+            Uint8List.fromList(utf8.encode('hello')),
+            window: window,
+          );
+          return nothing;
+      }
+      throw ArgumentError(stage);
+    }
+
+    for (final (place, window, exits) in [
+      ('Phone', phoneWindow, phoneExits),
+      ('Desktop', desktopWindow, desktopExits),
+    ]) {
+      for (final stage in [
+        'Folders',
+        'Scanning',
+        'Choices',
+        'Restoring',
+        'Done',
+        'Failed',
+      ]) {
+        final busy = stage == 'Scanning' || stage == 'Restoring';
+        for (final exit in exits) {
+          final leaves =
+              (exit == FormExit.back || exit == FormExit.closeButton) && !busy;
+          final by = '${exit.name[0].toUpperCase()}${exit.name.substring(1)}';
+          testWidgets(
+            'GivenTheRestoreOnA$place${stage}_WhenItIsLeftBy${by}_Then${leaves ? 'ItCloses' : 'ItStays'}',
+            (tester) async {
+              final finish = await reach(tester, stage, window);
+              if (exit == FormExit.closeButton) {
+                expect(closeButtonEnabled(tester), !busy);
+              }
+
+              await tryToLeave(tester, exit);
+
+              expect(
+                find.byType(RestoreScreen),
+                leaves ? findsNothing : findsOneWidget,
+              );
+              await finish();
+            },
+          );
+        }
+      }
+    }
   });
 }
 

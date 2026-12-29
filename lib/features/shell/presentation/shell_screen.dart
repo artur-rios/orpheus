@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../autofill/presentation/batch_autofill_indicator.dart';
 import '../../library/presentation/library_folders_view.dart';
@@ -19,6 +20,7 @@ import '../../playlists/presentation/playlists_view.dart';
 import '../../stats/presentation/music_stats_screen.dart';
 import '../application/shell_controller.dart';
 import '../domain/shell_destination.dart';
+import 'brand.dart';
 import 'playback_bar.dart';
 import 'preferences_dialog.dart';
 import 'shell_navigation.dart';
@@ -31,17 +33,19 @@ import 'shell_navigation.dart';
 /// small — it is a frame, and a frame that grew feature logic would be the
 /// thing every later change has to edit.
 ///
-/// Where the destinations go is the one thing that changes with the window: a
-/// rail down the side where there is width for one, a bar across the bottom on
-/// a phone.
+/// The frame itself is Bifrost's: where the destinations go changes with the
+/// window — a bar across the bottom on a phone, a rail with its labels from a
+/// tablet's width, a sidebar with the brand from a desktop's — and the scan
+/// strip and the playback bar are its footer, above the phone's bar and a
+/// panel of their own under the rest from a tablet's width up.
 class ShellScreen extends ConsumerWidget {
   /// Creates the shell.
   const ShellScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final destination = ref.watch(shellControllerProvider);
-    final breakpoint = Breakpoint.from(context);
 
     // The player opens itself when a track starts, from wherever it was
     // started — the shell is where every path into playback converges, so a
@@ -62,96 +66,220 @@ class ShellScreen extends ConsumerWidget {
       unawaited(NowPlayingScreen.show(context));
     });
 
-    final bottom = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Whatever the scan is doing, above the playback bar and below
-        // everything else. It takes no height when there is nothing to say.
-        //
-        // Not its failures while the folders screen is open: that screen says
-        // the same thing at length and offers the settings button a permanent
-        // refusal needs, and the same sentence twice on one screen reads as
-        // two problems.
-        ScanStrip(showsFailure: destination != ShellDestination.folders),
-        const Divider(height: 1, thickness: 1),
-        const PlaybackBar(),
-        if (breakpoint.usesBottomNavigation)
-          ShellNavigationBar(
-            selected: destination,
-            onSelected: ref.read(shellControllerProvider.notifier).go,
+    return BifrostScaffold(
+      destinations: [
+        for (final destination in ShellDestination.values)
+          BifrostDestination(
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            label: destination.label(l10n),
           ),
       ],
+      selectedIndex: ShellDestination.values.indexOf(destination),
+      onDestinationSelected: (index) => ref
+          .read(shellControllerProvider.notifier)
+          .go(ShellDestination.values[index]),
+      appBar: _appBar(context, destination),
+      brand: const OrpheusBrand(),
+      // Always there, so that the phone's navigation bar under it is never
+      // rebuilt: the playback bar says "Nothing is playing" rather than
+      // leaving.
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Whatever the scan is doing, above the playback bar and below
+          // everything else. It takes no height when there is nothing to say.
+          //
+          // Not its failures while the folders screen is open: that screen
+          // says the same thing at length and offers the settings button a
+          // permanent refusal needs, and the same sentence twice on one screen
+          // reads as two problems.
+          ScanStrip(showsFailure: destination != ShellDestination.folders),
+          const PlaybackBar(),
+        ],
+      ),
+      body: _Content(destination: destination),
     );
+  }
 
-    return Scaffold(
-      appBar: _ShellAppBar(destination: destination),
-      body: breakpoint.usesBottomNavigation
-          ? _Content(destination: destination)
-          : Row(
-              children: [
-                ShellNavigationRail(
-                  selected: destination,
-                  onSelected: ref.read(shellControllerProvider.notifier).go,
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: _Content(destination: destination)),
-              ],
-            ),
-      bottomNavigationBar: bottom,
+  /// The bar across the top: where the owner is, what they are searching for,
+  /// and the preferences. A plain [AppBar], which the shell lines up with the
+  /// page and gives its page title.
+  AppBar _appBar(BuildContext context, ShellDestination destination) {
+    final title = destination.label(AppLocalizations.of(context));
+
+    return AppBar(
+      title: Text(title),
+      // One entry, which lays the bar's actions out in the room the bar
+      // really has: the rail or the sidebar beside it takes part of the
+      // window's width.
+      actions: [_BarActions(title: title)],
     );
   }
 }
 
-/// The bar across the top: where the owner is, what they are searching for,
-/// and the preferences.
-class _ShellAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  const _ShellAppBar({required this.destination});
+/// The bar's actions: the search, a batch autofill's indicator, statistics
+/// and preferences, in that order.
+///
+/// Laid out in the room the bar offers them rather than by the window's tier
+/// alone: from a tablet's width the rail or the sidebar sits beside the bar,
+/// so the bar is narrower than the window. The title keeps [titleRoom], or its
+/// own width at the headline size where that is more; the search field gives
+/// up what the others need, down to [minSearchWidth] (less what a title wider
+/// than [titleRoom] lacks, and what a badge's label reaches past its button);
+/// and the indicator is its sentence only where its
+/// tier gives it one and the sentence, at its widest for the batch, leaves the
+/// field at least [compactSearchWidth].
+class _BarActions extends ConsumerWidget {
+  const _BarActions({required this.title});
 
-  final ShellDestination destination;
+  /// The bar's title, whose room the actions leave.
+  final String title;
 
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  /// The least the title is left: the room it has in Portuguese at the
+  /// headline size, and the toolbar's spacing either side of it.
+  static const double titleRoom = 144 + _titleSpacing * 2;
+
+  /// The toolbar's spacing either side of its title, which the shell sets.
+  static const double _titleSpacing = BifrostSpace.s12;
+
+  /// The largest text scale an app bar draws its title at (Material's).
+  static const double _titleMaxScale = 1.34;
+
+  /// The search field's width in a compact window, and where a medium one
+  /// gives the indicator its sentence.
+  static const double compactSearchWidth = 272;
+
+  /// The search field's width from the medium tier up, room allowing.
+  static const double searchWidth = 320;
+
+  /// The narrowest the search field gets, still wide enough to read what was
+  /// typed into it, wherever the title fits [titleRoom] and no badge's label
+  /// reaches past its button.
+  static const double minSearchWidth = 160;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final breakpoint = Breakpoint.from(context);
-    final phone = breakpoint.usesBottomNavigation;
-
-    return AppBar(
-      title: Text(destination.label(l10n)),
-      titleSpacing: AppSpacing.md,
-      actions: [
-        // The field itself where there is room for it, and a field that takes
-        // the bar over when there is not: a search box squeezed into a phone's
-        // app bar beside a title is a box too small to read what was typed
-        // into it.
-        //
-        // A little narrower in a compact window, to leave the room a running
-        // autofill's button takes: the title is already tight there.
-        if (!phone)
-          SizedBox(
-            width: breakpoint == Breakpoint.compact ? 272 : 320,
-            child: const _SearchField(),
-          )
-        else
-          const _PhoneSearchButton(),
-        // A batch autofill outlives its screen: this is the way back to it
-        // for as long as it runs or waits for the owner.
-        const BatchAutofillIndicator(),
-        IconButton(
-          tooltip: l10n.statsOpen,
-          icon: const Icon(Icons.insights_outlined),
-          onPressed: () => unawaited(MusicStatsScreen.show(context)),
-        ),
-        IconButton(
-          tooltip: l10n.settingsTitle,
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => unawaited(PreferencesDialog.show(context)),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-      ],
+    // Watched here rather than inside the builder below, which only reads
+    // what this build captured: the actions follow a batch that starts or
+    // ends through this widget's own rebuild.
+    final batch = ref.watch(batchAutofillControllerProvider);
+    final stats = IconButton(
+      tooltip: l10n.statsOpen,
+      icon: const Icon(Icons.insights_outlined),
+      onPressed: () => unawaited(MusicStatsScreen.show(context)),
     );
+    final preferences = IconButton(
+      tooltip: l10n.settingsTitle,
+      icon: const Icon(Icons.settings_outlined),
+      onPressed: () => unawaited(PreferencesDialog.show(context)),
+    );
+
+    // Flexible, so that the bar's row tells the actions how wide it is.
+    return Flexible(
+      child: breakpoint.usesBottomNavigation
+          // A field that takes the bar over: a search box squeezed into a
+          // phone's app bar beside a title is a box too small to read what
+          // was typed into it.
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _PhoneSearchButton(),
+                // A batch autofill outlives its screen: this is the way back
+                // to it for as long as it runs or waits for the owner.
+                const BatchAutofillIndicator(),
+                stats,
+                preferences,
+              ],
+            )
+          : LayoutBuilder(
+              builder: (context, room) {
+                final whole = _titleWidth(context);
+                final available = room.maxWidth - max(titleRoom, whole);
+                // The two icon buttons, each a whole target wide.
+                const buttons = BifrostSizes.minTarget * 2;
+                var sentence = false;
+                var indicator = 0.0;
+                if (batch.showsIndicator) {
+                  if (breakpoint
+                      case Breakpoint.medium || Breakpoint.expanded) {
+                    final width = BatchAutofillIndicator.sentenceWidth(
+                      context,
+                      batch,
+                    );
+                    sentence =
+                        available - buttons - width >= compactSearchWidth;
+                    indicator = width;
+                  }
+                  // The badge's whole target, and room after it for all its
+                  // label reaches past it.
+                  if (!sentence) {
+                    indicator =
+                        BifrostSizes.minTarget +
+                        BatchAutofillIndicator.badgeOverhang(context, batch);
+                  }
+                }
+                // The field gives up its floor by what a title wider than
+                // [titleRoom] still lacks, so that no title is cut while the
+                // field has room to give, and by what a badge's label reaches
+                // past its button, so that the label is drawn over neither
+                // neighbour; wherever the title fits that room and there is
+                // no such label, the floor holds.
+                final floor = max(
+                  0.0,
+                  minSearchWidth -
+                      max(0.0, whole - titleRoom) -
+                      (sentence || !batch.showsIndicator
+                          ? 0.0
+                          : indicator - BifrostSizes.minTarget),
+                );
+                final field = (available - buttons - indicator).clamp(
+                  floor,
+                  breakpoint == Breakpoint.compact
+                      ? compactSearchWidth
+                      : searchWidth,
+                );
+
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(width: field, child: const _SearchField()),
+                    // A batch autofill outlives its screen: this is the way
+                    // back to it for as long as it runs or waits for the
+                    // owner.
+                    BatchAutofillIndicator(showsSentence: sentence),
+                    stats,
+                    preferences,
+                  ],
+                );
+              },
+            ),
+    );
+  }
+
+  /// The room the title needs whole: its own width at the headline size (the
+  /// smallest the bar steps it down to) and the toolbar's spacing either side
+  /// of it. Where that is more than [titleRoom], the title keeps it, and the
+  /// search field gives way first.
+  double _titleWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: _titleMaxScale),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+
+    return width + _titleSpacing * 2;
   }
 }
 
@@ -257,12 +385,13 @@ class _PhoneSearchButton extends ConsumerWidget {
             isScrollControlled: true,
             builder: (context) => Padding(
               padding: EdgeInsets.only(
-                left: AppSpacing.md,
-                right: AppSpacing.md,
-                top: AppSpacing.md,
+                left: BifrostSpace.s16,
+                right: BifrostSpace.s16,
+                top: BifrostSpace.s16,
                 // Above the keyboard, which is most of a phone's screen while
                 // this is open.
-                bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+                bottom:
+                    MediaQuery.viewInsetsOf(context).bottom + BifrostSpace.s16,
               ),
               child: const _SearchField(autofocus: true),
             ),
@@ -286,8 +415,16 @@ class _Content extends ConsumerWidget {
     // are what the content area shows.
     final searching = isSearchable(ref.watch(searchTermProvider));
 
+    // On the page inset at the sides, where the bar's title starts. Under
+    // the bar by 16, not by the inset: the display toolbar is already 96
+    // high, and its 40 again at 1440 left a hole between the title and the
+    // page's first control. Not above the panel's bottom edge, which a list
+    // runs to (each keeps its own end padding, `pageEndPadding`, so its last
+    // row clears it).
+    final inset = context.bifrostPageInset;
+
     return Padding(
-      padding: EdgeInsets.all(musicAreaPadding(context)),
+      padding: EdgeInsets.fromLTRB(inset, BifrostSpace.s16, inset, 0),
       child: switch (destination) {
         // An empty term is not a search, and the library is already what an
         // absent search shows. The folders area is exempt: it lists folders,

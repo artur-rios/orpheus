@@ -1,14 +1,15 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/music_entry.dart';
 import '../../shell/presentation/confirmation_dialog.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/autofill_controller.dart';
 import '../application/batch_autofill_controller.dart';
 import '../domain/batch_plan.dart';
@@ -86,19 +87,27 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
       },
     ];
 
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, in a page's form (the display title and the taller
+    // toolbar from the medium class up, on the page inset), and the page's
+    // inset around its list.
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.autofillBatchTitle)),
+      backgroundColor: BifrostColors.of(context).background,
+      appBar: bifrostPageBar(
+        context,
+        AppBar(title: Text(l10n.autofillBatchTitle)),
+      ),
       body: ListView.builder(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.all(context.bifrostPageInset),
         itemCount: items.length,
         itemBuilder: (context, index) => items[index](context),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: autofillBarPadding(context),
           child: switch (state.stage) {
             BatchStage.running => Row(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 Expanded(
                   // Disabled once asked: the record in flight is finished
@@ -116,7 +125,7 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
               ],
             ),
             BatchStage.paused => Row(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 Expanded(
                   child: OutlinedButton(
@@ -177,6 +186,8 @@ class _BatchAutofillScreenState extends ConsumerState<BatchAutofillScreen> {
       title: l10n.autofillBatchClearTitle,
       body: l10n.autofillBatchClearBody,
       confirmLabel: l10n.autofillBatchClearConfirm,
+      // It discards the records waiting for the owner.
+      destructive: true,
     );
     if (sure) controller.clear();
   }
@@ -201,16 +212,13 @@ class _Progress extends StatelessWidget {
           l10n.autofillBatchProgress(state.done, total),
           style: theme.textTheme.titleMedium,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         LinearProgressIndicator(value: total == 0 ? 0 : state.done / total),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: BifrostSpace.s16),
         _Counts(state: state),
         if (state.stage == BatchStage.paused) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            l10n.autofillBatchPaused,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
+          const SizedBox(height: BifrostSpace.s16),
+          IconBesideText.error(l10n.autofillBatchPaused),
         ],
       ],
     );
@@ -228,8 +236,8 @@ class _Counts extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Wrap(
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.xs,
+      spacing: BifrostSpace.s16,
+      runSpacing: BifrostSpace.s4,
       children: [
         Text(l10n.autofillBatchUpdated(state.updated)),
         Text(l10n.autofillBatchNeedYou(state.needYou)),
@@ -350,13 +358,13 @@ class _Headline extends StatelessWidget {
           l10n.autofillBatchSummary(state.updated, state.needYou),
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: BifrostSpace.s8),
         _Counts(state: state),
         if (retryable || state.needYou > 0)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            padding: const EdgeInsets.only(top: BifrostSpace.s8),
             child: Wrap(
-              spacing: AppSpacing.sm,
+              spacing: BifrostSpace.s8,
               children: [
                 if (retryable)
                   FilledButton.tonal(
@@ -384,7 +392,10 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xs),
+    padding: const EdgeInsets.only(
+      top: BifrostSpace.s24,
+      bottom: BifrostSpace.s4,
+    ),
     child: Text(title, style: Theme.of(context).textTheme.titleSmall),
   );
 }
@@ -401,9 +412,8 @@ class _NeedYouRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final colours = BifrostColors.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: colours.muted);
     final artist = _artistOf(outcome.unit);
     final release = outcome.release;
     final doubt = outcome.doubt;
@@ -419,17 +429,26 @@ class _NeedYouRow extends StatelessWidget {
             Row(
               children: [
                 const Icon(Icons.arrow_forward, size: 14),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: BifrostSpace.s4),
                 Flexible(child: Text(_describe(release))),
               ],
             ),
-          if (doubt != null) Text(doubtReasonName(doubt, l10n), style: muted),
+          // Why it waits for the owner, after the warning's icon: the
+          // section says it needs them, and the row carries it too.
+          if (doubt != null)
+            IconBesideText(
+              text: doubtReasonName(doubt, l10n),
+              style: muted,
+              icon: Icons.warning_amber,
+              colour: colours.warning,
+              iconSize: BifrostSpace.s16,
+            ),
           if (outcome.coverUnavailable)
             Text(l10n.autofillCoverUnavailable, style: muted),
         ],
       ),
       trailing: outcome.reviewed
-          ? Icon(Icons.check_circle_outline, color: theme.colorScheme.primary)
+          ? Icon(Icons.check_circle_outline, color: colours.accent)
           : const Icon(Icons.chevron_right),
     );
   }
@@ -487,7 +506,7 @@ class _ProblemRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
     final artist = _artistOf(outcome.unit);
 

@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +6,6 @@ import '../../../core/di/providers.dart';
 import '../../../core/failures/failure.dart';
 import '../../../core/failures/failure_messages.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../domain/library_scan.dart';
 
 /// What the scan is doing, wherever the owner happens to be.
@@ -62,31 +62,29 @@ class _ScanRunning extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    return Material(
-      color: theme.colorScheme.surfaceContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              progress.walking
-                  ? l10n.scanWalking(progress.filesFound)
-                  : l10n.scanReading(progress.filesRead, progress.filesFound),
-              style: theme.textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            // Indeterminate while the walk is still finding files: a bar
-            // measured against a total that is still growing is a bar that
-            // goes backwards.
-            LinearProgressIndicator(value: progress.fraction),
-          ],
-        ),
+    // No surface of its own: the shell's footer is behind it.
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BifrostSpace.s16,
+        vertical: BifrostSpace.s8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            progress.walking
+                ? l10n.scanWalking(progress.filesFound)
+                : l10n.scanReading(progress.filesRead, progress.filesFound),
+            style: theme.textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: BifrostSpace.s4),
+          // Indeterminate while the walk is still finding files: a bar
+          // measured against a total that is still growing is a bar that goes
+          // backwards.
+          LinearProgressIndicator(value: progress.fraction),
+        ],
       ),
     );
   }
@@ -110,7 +108,7 @@ class _ScanFailed extends ConsumerWidget {
     return Material(
       color: theme.colorScheme.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.only(left: AppSpacing.md),
+        padding: const EdgeInsets.only(left: BifrostSpace.s16),
         child: Row(
           children: [
             Expanded(

@@ -23,14 +23,14 @@ what you need to build, test and release the application.
 - **Android:** a JDK 17 and the Android SDK.
 - **Windows:** the MSVC toolchain Flutter's Windows build needs, and [Inno Setup](https://jrsoftware.org/isdl.php)
   for the installer.
-- **The icon:** Python 3 with Pillow.
 
 ## Layout
 
 ```
 lib/
-  core/            themes, spacing, breakpoints, settings, failures, l10n,
-                   and the single composition root in core/di/providers.dart
+  core/            the theme (Bifrost's, in Orpheus' accent), breakpoints,
+                   settings, failures, l10n, and the single composition root
+                   in core/di/providers.dart
   features/
     library/       folders, scanning, tags, cover and catalog storage
     playback/      the queue, the engine and media-session boundaries, and
@@ -41,9 +41,11 @@ lib/
 
 tools/             dev.sh / dev.ps1 to run it, verify.sh / verify.ps1 to
                    check it, and the two installer builds
+tool/screenshots/  the screenshot harness: every screen as PNGs, in both
+                   themes at 360, 768 and 1440 px, in the app's own fonts
 packaging/windows/ the Inno Setup script the installer is compiled from
 packaging/linux/   the shell installer the Linux payload is wrapped in
-packaging/icon/    the application icon, and the script that draws it
+assets/brand/      the in-app mark, one of the icons copied from Bifrost
 ```
 
 Each feature is `domain` (no Flutter, no IO), `data` (the outward edges),
@@ -60,6 +62,11 @@ flutter build linux --release
 flutter build windows --release
 flutter build apk --release
 ```
+
+`flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after`
+draws every screen into `build/screenshots/after/` (the set `SHOTS` names); the
+suite never runs it. Add `--dart-define=README=true` to the same command to retake
+the README's two pictures in `docs/images/`.
 
 ### Tests
 
@@ -84,7 +91,12 @@ Two of the tests are guards rather than assertions about behaviour, and they
 exist because a rule nobody checks is a comment:
 
 - `test/core/theme/no_colour_literal_test.dart` — every colour comes from the
-  theme's single seed, and nothing outside `lib/core/theme/` may declare one.
+  theme, which is Bifrost's in Orpheus' accent, and nothing outside
+  `lib/core/theme/` may declare one. (Spacing, radii and sizes come from
+  Bifrost's tokens, `BifrostSpace`, `BifrostRadius` and `BifrostSizes`, by
+  convention rather than by a guard; Orpheus' own artwork measures — the
+  sleeves' sides, the playback bar's height, the sound bars, the transport's
+  icon sizes, the grid's extent, the letter bar — stay named constants.)
 - `test/core/l10n/catalog_parity_test.dart` — both languages stay complete, every
   message carries a description, and a translation uses the same placeholders as
   its original.
@@ -141,30 +153,51 @@ builds every plugin registered for a platform whether or not it is used.
 
 ### The icon
 
-The application icon is a lyre — Orpheus's own instrument — whose strings are
-the sound bars from the player screen, standing at the uneven heights a level
-meter stands at.
+The application icon is Orpheus' mark from Bifrost, the design system every
+app of the family shares: a lyre's arc, Orpheus's own instrument, holding the
+sound bars from the player screen, on the near-black tile all the marks stand
+on. It replaces the blue lyre the repository used to draw for itself.
 
-It is **drawn in code**, not kept as a binary nobody can edit: a change to the
-palette, the proportions or the string heights is a diff in one Python file,
-and every size every platform wants is regenerated from it.
+It is **not drawn here**. Bifrost keeps the mark as SVG
+(`logos/orpheus/` in its repository) and renders every size every platform
+wants into `logos/orpheus/dist/`; this repository keeps a byte-for-byte copy
+of each file, where its platform looks for it:
+
+| From Bifrost's `dist/` | Here |
+|---|---|
+| `android/res/mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher.xml`, `values/ic_launcher_background.xml` | `android/app/src/main/res/`: the square icon for releases before Android 8, and the adaptive icon's background colour, foreground and monochrome layers, which the launcher masks into whatever shape the device uses and Android 13 tints for themed icons |
+| `android/res/drawable-*/ic_notification.png` | `android/app/src/main/res/drawable-*/`: the playback notification's small icon |
+| `windows/app_icon.ico` | `windows/runner/resources/app_icon.ico` |
+| `linux/icon-256.png` | `linux/runner/resources/app_icon.png` |
+| `flutter/mark.png`, `2.0x/`, `3.0x/` | `assets/brand/`: the mark beside the name in the sidebar |
+
+`ic_launcher.xml` alone carries more than Bifrost's bytes: a comment of this
+repository's above Bifrost's elements.
+
+To refresh them after Bifrost renders the set again, with Bifrost's checkout
+beside this one (`../bifrost`): copy each file as the table says (keep the
+adaptive icon's comment), then pin the new files' fingerprints:
 
 ```bash
-python3 packaging/icon/make_icon.py     # needs Pillow, and nothing else
+dart test/support/icon_fingerprints.dart --write
+dart format test/support/icon_fingerprints.dart
 ```
 
-That writes the Android launcher icons at all five densities — the square one
-for releases before Android 8, and the adaptive icon's foreground layer, drawn
-without its background so the launcher can mask the pair into whatever shape
-the device uses — the Windows `.ico`, the Linux window icon, and the 1024px
-master in `packaging/icon/`.
+`test/platform/shells_test.dart` checks every copy against those
+fingerprints, and against Bifrost's own file byte for byte when the checkout
+is beside this one; it also keeps the names the manifest, the media session
+and both installers read.
 
-The two smallest `.ico` frames are drawn from **separate, simpler artwork**.
-At sixteen and thirty-two pixels the arms and the yoke are a stroke under two
-pixels wide, which is not a lyre, it is grey fringing; what those frames show
-instead is what the mark is about — three bars at three heights on their
-soundbox. An `.ico` saved from one image is that image downsampled six times,
-and the two smallest of those are the mush this avoids.
+The small sizes are **separate, simpler artwork**: at 24 pixels and under (the
+`.ico`'s 16, 20 and 24 px frames), Bifrost draws the mark from its small
+drawing, with two thicker bars in place of three, since three bars a stroke
+under two pixels wide are not bars, they are grey fringing.
+The notification icon is drawn from that small drawing too, at every density,
+and is a different thing from the launcher icon: Android draws a
+notification's small icon from its alpha channel alone, a stencil the system
+tints and shrinks to 24 dp, so it is the mark's silhouette, all white on
+nothing. `res/raw/keep.xml` keeps it from the resource shrinker, since the
+media session names it only as a string (`drawable/ic_notification`).
 
 Flutter's Linux runner ships no icon at all, so `linux/CMakeLists.txt` installs
 the PNG beside the bundle's data and `my_application.cc` loads it into the

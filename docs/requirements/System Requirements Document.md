@@ -158,13 +158,13 @@ wherever a test can enforce it.
 | ID | Requirement |
 | --- | --- |
 | **FR-UX-01** | The shell must present five destinations — music, genres, playlists, queue, folders — and no more. |
-| **FR-UX-02** | The destinations must be a rail where the window is wide enough and a bar across the bottom where it is not, decided by width at every size (`BR-28`). |
+| **FR-UX-02** | The destinations must be down the side where the window is wide enough — a rail, and a sidebar where it is wider still — and a bar across the bottom where it is not, decided by width at every size (`BR-28`). |
 | **FR-UX-03** | The statistics screen must be reachable from the shell without becoming a sixth destination. |
 | **FR-UX-04** | The owner must be able to choose light, dark, or the system's setting; the choice must persist. |
 | **FR-UX-05** | The owner must be able to choose English, Brazilian Portuguese, or the system's language; the choice must persist. |
 | **FR-UX-06** | A preference must apply immediately and be written behind; one that applied but could not be written must be reported (`BR-25`). |
 | **FR-UX-07** | Every perceptible operation must present a loading state, and a failure must replace it with a message and a retry — never a spinner left running and never a silent dismissal. |
-| **FR-UX-08** | Every colour must come from the theme's single seed, and no colour literal may exist outside the theme (`BR-26`). |
+| **FR-UX-08** | Every colour must come from the theme — Bifrost's, in Orpheus' accent — and no colour literal may exist outside the theme (`BR-26`). |
 | **FR-UX-09** | Both language catalogs must stay complete, every message must carry a description, and a translation must use the same placeholders as its original (`BR-27`). |
 | **FR-UX-10** | The desktop window's size and position must be restored between runs, and a minimum size enforced. |
 | **FR-UX-11** | A list of songs — all songs, the songs of an album or of a genre, and search results — must let the owner select several of them. Touch and hold, Ctrl-click and Shift-click start a selection; while it lasts a tap toggles a song instead of playing it, the number selected and the actions that apply to them are shown, and Esc, Back, a control on screen, or leaving the list end it. |

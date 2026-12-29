@@ -1054,8 +1054,8 @@ graph LR
 **Main Flow**
 
 1. The shell presents five destinations — music, genres, playlists, queue, folders.
-2. Where the window is wide enough they are a rail down the side; where it is
-   not they are a bar across the bottom.
+2. Where the window is wide enough they are down the side, a rail or, wider
+   still, a sidebar; where it is not they are a bar across the bottom.
 3. The owner selects one and the content area changes.
 4. The playback bar and the scan strip stay put, below every area.
 

@@ -1,19 +1,23 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/app.dart';
 import 'package:orpheus/core/di/providers.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/tag_writer.dart';
 import 'package:orpheus/features/autofill/presentation/autofill_screen.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
 import 'package:orpheus/features/playback/domain/playback_queue.dart';
+import 'package:orpheus/features/playback/presentation/album_art.dart';
 import 'package:orpheus/features/playback/presentation/music_rows.dart';
 import 'package:orpheus/features/playlists/domain/playlist.dart';
 import 'package:orpheus/features/playlists/presentation/playlist_cover.dart';
@@ -96,11 +100,13 @@ void main() {
     at('d3', a),
   ]);
 
-  /// The Playlists tab with [open] open, shuffling with [shuffleSeed].
+  /// The Playlists tab with [open] open, shuffling with [shuffleSeed], in
+  /// [theme] when one is given.
   Future<Harness> show(
     WidgetTester tester,
     Playlist open, {
     int shuffleSeed = 7,
+    ThemeData? theme,
   }) async {
     final harness = Harness(
       library: [a, b, c],
@@ -115,9 +121,39 @@ void main() {
       );
     }
     harness.read(playlistBrowseProvider.notifier).open(open.id);
-    await tester.pumpHarness(harness, const Scaffold(body: PlaylistsView()));
+    const tab = Scaffold(body: PlaylistsView());
+    await tester.pumpHarness(
+      harness,
+      theme == null ? tab : Theme(data: theme, child: tab),
+    );
 
     return harness;
+  }
+
+  /// The tone drawn at [point]: the colour of the smallest ink decoration
+  /// over it, or `null` where none is (the page's own tone shows).
+  Color? toneAt(WidgetTester tester, Offset point) {
+    Color? tone;
+    var smallest = double.infinity;
+    for (final ink in find.byType(Ink).evaluate()) {
+      final color = switch ((ink.widget as Ink).decoration) {
+        BoxDecoration(:final color) => color,
+        ShapeDecoration(:final color) => color,
+        _ => null,
+      };
+      final box = ink.renderObject as RenderBox?;
+      if (color == null || color.a == 0 || box == null || !box.hasSize) {
+        continue;
+      }
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final area = rect.width * rect.height;
+      if (rect.contains(point) && area < smallest) {
+        tone = color;
+        smallest = area;
+      }
+    }
+
+    return tone;
   }
 
   Finder row(String title) => find.widgetWithText(ListTile, title);
@@ -219,6 +255,85 @@ void main() {
         final greyed = Theme.of(tester.element(row('Ghost'))).disabledColor;
         expect(tester.widget<ListTile>(row('Ghost')).textColor, greyed);
         expect(tester.widget<ListTile>(row('Alpha')).textColor, isNull);
+      },
+    );
+
+    /// Road trip with a song whose name is too long for any phone's row,
+    /// open in a window [width] wide.
+    Future<void> showLongNamed(WidgetTester tester, double width) async {
+      final long = entry(
+        id: 'l',
+        title: 'Midnight Static Over The Harbour Lights Forever',
+        artist: 'Band',
+        album: 'First',
+        duration: const Duration(minutes: 3, seconds: 17),
+      );
+      final harness = Harness(
+        library: [a, long],
+        playlists: [
+          playlist('p1', 'Road trip', [at('e1', a), at('e2', long)]),
+        ],
+      );
+      harness.read(playlistBrowseProvider.notifier).open('p1');
+      await tester.pumpHarness(
+        harness,
+        const Scaffold(body: PlaylistsView()),
+        window: Size(width, 800),
+      );
+    }
+
+    testWidgets(
+      'GivenAPlaylistOnAPhone_WhenItsRowsAreDrawn_ThenANameHasAtLeastTheRoomAThreeButtonRowGives',
+      (tester) async {
+        await showLongNamed(tester, 360);
+
+        const name = 'Midnight Static Over The Harbour Lights Forever';
+        final tile = row(name);
+        final title = find.descendant(of: tile, matching: find.text(name));
+        final duration = find.descendant(
+          of: tile,
+          matching: find.text('03:17'),
+        );
+        final cover = find.descendant(
+          of: tile,
+          matching: find.byType(AlbumArt),
+        );
+
+        // What the theme's padding and Material's gap either side of the
+        // name left it: the room the name had before.
+        final padding = AppTheme.light.listTileTheme.contentPadding!;
+        const materialGap = 16.0;
+        final before =
+            tester.getSize(tile).width -
+            padding.horizontal -
+            tester.getSize(cover).width -
+            materialGap * 2 -
+            tester.getSize(duration).width;
+
+        final paragraph = tester.renderObject<RenderParagraph>(title);
+        expect(paragraph.didExceedMaxLines, isTrue, reason: 'cut, not wrapped');
+        expect(tester.getSize(title).width, greaterThanOrEqualTo(before + 24));
+        // The time keeps its distance from the name's box.
+        expect(
+          tester.getRect(duration).left - tester.getRect(title).right,
+          greaterThanOrEqualTo(8),
+        );
+        // One line for the name, so every row of the list is one height.
+        expect(
+          tester.getSize(tile).height,
+          tester.getSize(row('Alpha')).height,
+        );
+      },
+    );
+
+    testWidgets(
+      'GivenAPlaylistFrom600Wide_WhenItsRowsAreDrawn_ThenTheyKeepTheThemesPaddingAndGap',
+      (tester) async {
+        await showLongNamed(tester, 600);
+
+        final tile = tester.widget<ListTile>(row('Alpha'));
+        expect(tile.contentPadding, isNull);
+        expect(tile.horizontalTitleGap, isNull);
       },
     );
 
@@ -460,6 +575,37 @@ void main() {
   });
 
   group('selecting', () {
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      testWidgets(
+        'GivenAPickedRowInAPlaylist_WhenItIsDrawn_ThenItsToneRunsUnderItsHandle'
+        ' ($name)',
+        (tester) async {
+          await show(tester, roadTrip, theme: theme);
+
+          await hold(tester, row('Bravo'));
+
+          final container = BifrostColors.of(tester.element(row('Bravo')))
+              .container;
+          // Under its title, its menu button and its handle alike: the
+          // handle is part of the row, not something beside it.
+          expect(
+            toneAt(tester, tester.getCenter(find.text('Bravo'))),
+            container,
+          );
+          expect(
+            toneAt(tester, tester.getCenter(moreOf(row('Bravo')))),
+            container,
+          );
+          expect(toneAt(tester, handleOf(tester, 'Bravo')), container);
+          // A row that is not picked has none of it.
+          expect(toneAt(tester, handleOf(tester, 'Alpha')), isNot(container));
+        },
+      );
+    }
+
     testWidgets(
       'GivenASongTwiceInAPlaylist_WhenOneCopyIsHeld_ThenOnlyThatCopyIsTicked',
       (tester) async {

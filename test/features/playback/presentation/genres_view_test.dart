@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -482,6 +483,82 @@ void main() {
 
       final queue = harness.read(audioPlaybackControllerProvider).queue;
       expect(queue.tracks, unorderedEquals([file('1'), file('2')]));
+    },
+  );
+
+  testWidgets(
+    'GivenALongGenreNameOnAPhone_WhenTheRowsAreDrawn_ThenItTakesTwoLinesBeforeItIsCut',
+    (tester) async {
+      final harness = Harness(
+        library: [
+          entry(
+            id: '1',
+            title: 'One',
+            artist: 'Ash',
+            album: 'A',
+            genres: const ['Pop'],
+          ),
+          entry(
+            id: '2',
+            title: 'Two',
+            artist: 'Ash',
+            album: 'B',
+            genres: const ['Progressive Electronic Ambient Soundscapes'],
+          ),
+        ],
+      );
+
+      await tester.pumpHarness(harness, area(), window: const Size(360, 800));
+
+      const long = 'Progressive Electronic Ambient Soundscapes';
+      RenderParagraph name(String text) =>
+          tester.renderObject<RenderParagraph>(find.text(text));
+      Finder row(String text) =>
+          find.ancestor(of: find.text(text), matching: find.byType(ListTile));
+      // The short name on one line, the long one on two and then cut.
+      expect(name('Pop').didExceedMaxLines, isFalse);
+      expect(name(long).size.height, closeTo(name('Pop').size.height * 2, 0.5));
+      expect(name(long).didExceedMaxLines, isTrue);
+      // The buttons stay centred on each row.
+      for (final text in ['Pop', long]) {
+        final tile = tester.getRect(row(text));
+        for (final icon in [Icons.play_arrow, Icons.shuffle, Icons.more_vert]) {
+          expect(
+            tester
+                .getCenter(
+                  find.descendant(of: row(text), matching: find.byIcon(icon)),
+                )
+                .dy,
+            closeTo(tile.center.dy, 0.5),
+            reason: '$icon on the row of $text',
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'GivenALongGenreNameAt768_WhenTheRowsAreDrawn_ThenItIsWholeAsBefore',
+    (tester) async {
+      const long =
+          'Progressive Electronic Ambient Soundscapes for Long Winter Nights';
+      final harness = Harness(
+        library: [
+          entry(
+            id: '1',
+            title: 'One',
+            artist: 'Ash',
+            album: 'A',
+            genres: const [long],
+          ),
+        ],
+      );
+
+      await tester.pumpHarness(harness, area(), window: const Size(768, 900));
+
+      final name = tester.renderObject<RenderParagraph>(find.text(long));
+      expect(name.maxLines, isNull);
+      expect(name.didExceedMaxLines, isFalse);
     },
   );
 }

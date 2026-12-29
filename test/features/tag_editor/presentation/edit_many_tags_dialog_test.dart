@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
@@ -15,6 +16,7 @@ import 'package:orpheus/features/library/domain/track_metadata.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_many_tags_dialog.dart';
 import 'package:orpheus/features/tag_editor/presentation/edit_tags_launcher.dart';
 
+import '../../../support/dialogs.dart';
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
 import '../../../support/pump.dart';
@@ -98,8 +100,12 @@ void main() {
     WidgetTester tester,
     Harness harness, {
     List<MusicEntry>? of,
+    Size window = desktopWindow,
+    Locale locale = const Locale('en'),
   }) async {
     await tester.pumpHarness(
+      window: window,
+      locale: locale,
       harness,
       Scaffold(
         body: Builder(
@@ -172,6 +178,43 @@ void main() {
     );
   });
 
+  // Bifrost floats the label, so the hint is always shown: on a phone it
+  // wraps rather than being cut, in the longer Portuguese as well.
+  for (final (locale, hint) in const [
+    (Locale('en'), "Mixed — leave blank to keep each song's own"),
+    (
+      Locale('pt', 'BR'),
+      'Variado — deixe em branco para manter o de cada faixa',
+    ),
+  ]) {
+    testWidgets(
+      'GivenDifferentYearsOnAPhone_WhenOpened_ThenTheMixedHintIsShownWhole'
+      ' ($locale)',
+      (tester) async {
+        final harness = harnessFor();
+        harness.tagWriter.files[paranoid.file.path] = tagsOf(
+          values: const {AutofillField.year: 1998},
+        );
+        await open(
+          tester,
+          harness,
+          window: const Size(360, 740),
+          locale: locale,
+        );
+
+        expect(tester.takeException(), isNull);
+        final shown = find.descendant(
+          of: field(AutofillField.year),
+          matching: find.text(hint),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(shown).didExceedMaxLines,
+          isFalse,
+        );
+      },
+    );
+  }
+
   testWidgets('GivenNothingChanged_WhenOpened_ThenSaveIsDisabled', (
     tester,
   ) async {
@@ -180,7 +223,9 @@ void main() {
     expect(saveOf(tester), isNull);
   });
 
-  testWidgets('GivenNoChange_WhenAGenreIsTyped_ThenSaveIsEnabled', (tester) async {
+  testWidgets('GivenNoChange_WhenAGenreIsTyped_ThenSaveIsEnabled', (
+    tester,
+  ) async {
     await open(tester, harnessFor());
 
     await tester.enterText(field(AutofillField.genre), 'Alternative');
@@ -398,6 +443,9 @@ void main() {
       );
       expect(saveOf(tester), isNotNull);
 
+      // Below the fields, which the dialog scrolls.
+      await tester.ensureVisible(find.text('Open settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open settings'));
       await tester.pump();
 
@@ -447,4 +495,159 @@ void main() {
       expect(find.text('Tags saved to 3 songs'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'GivenAPhone_WhenTheManyTagsEditorOpens_ThenItIsAFullScreenFormWithItsCloseAction',
+    (tester) async {
+      await open(tester, harnessFor(), window: phoneWindow);
+
+      expectFullScreenForm(tester, phoneWindow);
+      expect(find.text('OK Computer · 3 songs'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenADesktop_WhenTheManyTagsEditorOpens_ThenItIsACentredDialogNoWiderThanBifrostsDialogMax',
+    (tester) async {
+      await open(tester, harnessFor());
+
+      expectCentredDialog(tester, desktopWindow);
+    },
+  );
+
+  testWidgets(
+    'GivenAnErrorInADialog_WhenItIsDrawn_ThenItCarriesAnIconBesideItsWords',
+    (tester) async {
+      final harness = harnessFor();
+      harness.tagWriter.refusals[paranoid.file.path] = WriteOutcome.inUse;
+      harness.coverPicker.next = Uint8List.fromList('GIF89a'.codeUnits);
+      await open(tester, harness);
+
+      await tester.tap(find.text('Choose image…'));
+      await tester.pump();
+      expectIconBeside(tester, find.text('Choose a JPEG or PNG image'));
+
+      await typeAGenreAndSave(tester);
+      await tester.pumpAndSettle();
+      expectIconBeside(
+        tester,
+        find.text('In use by playback — try again once it has moved on'),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenWriteAccessRefusedForGoodAtTheDefaultWindow_WhenSaved_ThenTheRefusalAndItsActionAreInTheWindowWithoutScrolling',
+    (tester) async {
+      const window = Size(1280, 820);
+      final harness = harnessFor();
+      harness.access.writeDecision = LibraryAccessDecision.deniedPermanently;
+      await open(tester, harness, window: window);
+
+      await typeAGenreAndSave(tester);
+      await tester.pumpAndSettle();
+
+      final refusal = find.textContaining('needs permission');
+      expectIconBeside(tester, refusal);
+      for (final seen in [refusal, find.text('Open settings')]) {
+        final box = tester.getRect(seen);
+        expect(box.top, greaterThanOrEqualTo(0));
+        expect(box.bottom, lessThanOrEqualTo(window.height));
+        // Drawn where it is, not under the dialog's actions or its edge.
+        expect(seen.hitTestable(), findsOneWidget);
+      }
+      // Above the Save that was pressed.
+      expect(
+        tester.getRect(find.text('Open settings')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.widgetWithText(FilledButton, 'Save')).top,
+        ),
+      );
+    },
+  );
+
+  // Every way out of the form, in each of its states, does what it did
+  // before it was Bifrost's: back and a phone's close button leave it unless
+  // it is writing (after a save, with the count); a tap beside it and the
+  // escape key never do.
+  group('leaving it', () {
+    /// Brings the form to [state]; answers what finishes it afterwards.
+    Future<Future<void> Function()> reach(
+      WidgetTester tester,
+      Harness harness,
+      String state,
+    ) async {
+      Future<void> nothing() async {}
+      switch (state) {
+        case 'Editing':
+          return nothing;
+        case 'Writing':
+          final hold = Completer<void>();
+          harness.tagWriter.hold = hold.future;
+          await typeAGenreAndSave(tester);
+          await tester.pump();
+          return () async {
+            hold.complete();
+            await tester.pumpAndSettle();
+          };
+        case 'Refused':
+          harness.access.writeDecision = LibraryAccessDecision.denied;
+          await typeAGenreAndSave(tester);
+          await tester.pumpAndSettle();
+          expect(find.textContaining('needs permission'), findsOneWidget);
+          return nothing;
+        case 'Saved':
+          harness.tagWriter.refusals[paranoid.file.path] = WriteOutcome.inUse;
+          await typeAGenreAndSave(tester);
+          await tester.pumpAndSettle();
+          expect(
+            find.text("Saved to 2 songs. 1 couldn't be changed:"),
+            findsOne,
+          );
+          return nothing;
+      }
+      throw ArgumentError(state);
+    }
+
+    for (final (place, window, exits) in [
+      ('Phone', phoneWindow, phoneExits),
+      ('Desktop', desktopWindow, desktopExits),
+    ]) {
+      for (final state in ['Editing', 'Writing', 'Refused', 'Saved']) {
+        for (final exit in exits) {
+          final leaves =
+              (exit == FormExit.back || exit == FormExit.closeButton) &&
+              state != 'Writing';
+          final by = '${exit.name[0].toUpperCase()}${exit.name.substring(1)}';
+          testWidgets(
+            'GivenTheFormOnA$place${state}_WhenItIsLeftBy${by}_Then${leaves ? 'ItCloses' : 'ItStays'}',
+            (tester) async {
+              final harness = harnessFor();
+              await open(tester, harness, window: window);
+              final finish = await reach(tester, harness, state);
+              if (exit == FormExit.closeButton) {
+                expect(closeButtonEnabled(tester), state != 'Writing');
+              }
+
+              await tryToLeave(tester, exit);
+
+              expect(
+                find.byType(EditManyTagsDialog),
+                leaves ? findsNothing : findsOneWidget,
+              );
+              // After a save the count comes back, and is said.
+              expect(
+                find.text('Tags saved to 2 songs'),
+                leaves && state == 'Saved' ? findsOneWidget : findsNothing,
+              );
+              await finish();
+              if (state == 'Editing' || state == 'Refused') {
+                expect(harness.tagWriter.writes, isEmpty);
+              }
+            },
+          );
+        }
+      }
+    }
+  });
 }

@@ -60,8 +60,8 @@ MinVersion=10.0
 
 ; The application's own icon on the installer executable and in Add or remove
 ; programs, rather than Inno's default. Both are read from the same .ico the
-; built executable carries, which is generated with every other size of the
-; icon by packaging/icon/make_icon.py.
+; built executable carries, which is copied with every other size of the
+; icon from Bifrost's rendered set.
 SetupIconFile=..\..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 

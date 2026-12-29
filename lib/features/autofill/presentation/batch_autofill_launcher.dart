@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,8 @@ Future<void> startBatchAutofill(
         title: l10n.autofillBatchReplaceTitle,
         body: l10n.autofillBatchReplaceBody(batch.needYou),
         confirmLabel: l10n.autofillBatchReplaceConfirm,
+        // It discards the records waiting for the owner, which is all it asks.
+        destructive: true,
       );
       if (!replace || !context.mounted) return;
     case BatchStage.idle || BatchStage.finished:
@@ -86,6 +89,8 @@ Future<void> startBatchAutofill(
       if (skipped > 0) l10n.autofillBatchConfirmSkipped(skipped),
     ].join(' '),
     confirmLabel: l10n.autofillBatchStart,
+    // It starts a run, and destroys nothing.
+    destructive: false,
   );
   if (!confirmed || !context.mounted) return;
 
@@ -107,15 +112,12 @@ void _refuse(
 ) {
   final l10n = AppLocalizations.of(context);
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(l10n.autofillAccessRefused),
-      action: refusal == LibraryAccessDecision.deniedPermanently
-          ? SnackBarAction(
-              label: l10n.autofillOpenSettings,
-              onPressed: () => unawaited(access.openSettings()),
-            )
-          : null,
-    ),
+  final forGood = refusal == LibraryAccessDecision.deniedPermanently;
+  BifrostToast.show(
+    context,
+    l10n.autofillAccessRefused,
+    tone: BifrostTone.error,
+    actionLabel: forGood ? l10n.autofillOpenSettings : null,
+    onAction: forGood ? () => unawaited(access.openSettings()) : null,
   );
 }

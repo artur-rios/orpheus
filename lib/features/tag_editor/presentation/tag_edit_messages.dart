@@ -7,6 +7,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../autofill/domain/tag_writer.dart';
 import '../../library/domain/library_access.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 
 /// What the tag editors say about a write that did not land, one track's or
 /// several's alike.
@@ -44,10 +45,7 @@ class TagEditAccessRefusal extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          l10n.autofillAccessRefused,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+        IconBesideText.error(l10n.autofillAccessRefused),
         if (refusal == LibraryAccessDecision.deniedPermanently)
           Align(
             alignment: Alignment.centerLeft,

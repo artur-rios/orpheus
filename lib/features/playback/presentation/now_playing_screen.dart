@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../lyrics/presentation/lyrics_view.dart';
 import '../domain/media_player.dart';
@@ -83,36 +84,43 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final entry = current == null ? null : musicEntryForFile(ref, current);
     final showLyrics = ref.watch(lyricsVisibilityProvider);
 
+    final colours = BifrostColors.of(context);
+
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, with no panel. The bar's glyphs sit on the page inset as
+    // Bifrost puts a page's, in the standard form at every width: the
+    // display form's taller toolbar would take its room from the sleeve and
+    // push the volume off a desktop window, and the queue's name set larger
+    // than the track's would outrank what is playing.
     return Scaffold(
-      appBar: AppBar(
-        // The player is a place the owner came *to*, so the way out of it is
-        // the ordinary one — a down chevron, pointing back at the bar it rose
-        // from, rather than a cross that reads as closing what is playing.
-        leading: IconButton(
-          tooltip: l10n.audioClosePlayer,
-          icon: const Icon(Icons.keyboard_arrow_down),
-          onPressed: () => Navigator.of(context).pop(),
+      backgroundColor: colours.background,
+      appBar: bifrostPageBar(
+        context,
+        AppBar(
+          toolbarHeight: kToolbarHeight,
+          titleTextStyle: theme.appBarTheme.titleTextStyle,
+          // The player is a place the owner came *to*, so the way out of it
+          // is the ordinary one — a down chevron, pointing back at the bar it
+          // rose from, rather than a cross that reads as closing what is
+          // playing.
+          leading: IconButton(
+            tooltip: l10n.audioClosePlayer,
+            icon: const Icon(Icons.keyboard_arrow_down),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Text(queueLabelOf(state.queue, l10n) ?? l10n.appTitle),
+          actions: const [_LyricsButton(), _RepeatButton()],
         ),
-        title: Text(
-          queueLabelOf(state.queue, l10n) ?? l10n.appTitle,
-          style: theme.textTheme.titleMedium,
-        ),
-        actions: const [
-          _LyricsButton(),
-          _RepeatButton(),
-          SizedBox(width: AppSpacing.sm),
-        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) {
-            // The sleeve takes what is left after the words, the bars and the
-            // transport have theirs — bounded both ways, so a tall narrow
+            // The most the sleeve is: bounded both ways, so a tall narrow
             // window does not print a postage stamp and a wide one does not
             // blow a 300-pixel picture up to fill it.
-            final side = math
+            final largest = math
                 .min(
-                  viewport.maxWidth - AppSpacing.lg * 2,
+                  viewport.maxWidth - BifrostSpace.s24 * 2,
                   viewport.maxHeight * 0.42,
                 )
                 .clamp(
@@ -122,69 +130,128 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                 .toDouble();
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: viewport.maxHeight - AppSpacing.lg * 2,
-                  minWidth: viewport.maxWidth - AppSpacing.lg * 2,
+              padding: const EdgeInsets.all(BifrostSpace.s24),
+              child: _SleeveAbove(
+                room: viewport.maxHeight - BifrostSpace.s24 * 2,
+                largest: largest,
+                smallest: NowPlayingScreen.coverMinimum,
+                gap: BifrostSpace.s24,
+                // The sleeve, or the words in its place. They are the same
+                // region of the screen because they want the same room: the
+                // widest, tallest thing the window has left.
+                sleeve: LayoutBuilder(
+                  builder: (context, slot) => showLyrics && current != null
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: LyricsPanel(
+                            trackPath: current.path,
+                            height: slot.maxHeight,
+                          ),
+                        )
+                      : RaisedAlbumArt(
+                          coverId: entry?.metadata.coverId,
+                          side: slot.maxHeight,
+                        ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                rest: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // The sleeve, or the words in its place. They are the
-                    // same region of the screen because they want the same
-                    // room: the widest, tallest thing the window has left.
-                    if (showLyrics && current != null)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: LyricsPanel(
-                          trackPath: current.path,
-                          height: side,
+                    // The words hold the room they take at their most, two
+                    // lines of title, the artist's line and the record's,
+                    // whether or not a track has them all: the sleeve is what
+                    // is left, so it keeps one size from track to track in a
+                    // window, and nothing below it moves. They sit centred
+                    // in that room. Every line of them, reserved or drawn, is
+                    // its style's own line ([_lineOf]): a title drawn from a
+                    // fallback font (CJK, an emoji) would otherwise take that
+                    // font's taller line and the sleeve's room with it.
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Visibility(
+                          visible: false,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                ' \n ',
+                                style: theme.textTheme.headlineSmall,
+                                strutStyle: _lineOf(
+                                  theme.textTheme.headlineSmall,
+                                ),
+                                maxLines: 2,
+                              ),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                ' ',
+                                style: theme.textTheme.titleMedium,
+                                strutStyle: _lineOf(
+                                  theme.textTheme.titleMedium,
+                                ),
+                              ),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                ' ',
+                                style: theme.textTheme.bodyMedium,
+                                strutStyle: _lineOf(theme.textTheme.bodyMedium),
+                              ),
+                            ],
+                          ),
                         ),
-                      )
-                    else
-                      RaisedAlbumArt(
-                        coverId: entry?.metadata.coverId,
-                        side: side,
-                      ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    Text(
-                      // Never the file name: the metadata title, the same one
-                      // the bar and the browsing area agree a track is called.
-                      current == null
-                          ? l10n.playbackNothingPlaying
-                          : musicTitleForFile(ref, current, l10n),
-                      style: theme.textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              // Never the file name: the metadata title, the
+                              // same one the bar and the browsing area agree a
+                              // track is called.
+                              current == null
+                                  ? l10n.playbackNothingPlaying
+                                  : musicTitleForFile(ref, current, l10n),
+                              style: theme.textTheme.headlineSmall,
+                              strutStyle: _lineOf(
+                                theme.textTheme.headlineSmall,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (current != null) ...[
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                // The record's artist rather than the track's
+                                // performer: it is whose record this is, which
+                                // is what the browsing area files it under.
+                                musicAlbumArtistForFile(ref, current, l10n),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colours.muted,
+                                ),
+                                strutStyle: _lineOf(
+                                  theme.textTheme.titleMedium,
+                                ),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: BifrostSpace.s4),
+                              Text(
+                                musicAlbumForFile(ref, current, l10n),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colours.muted,
+                                ),
+                                strutStyle: _lineOf(theme.textTheme.bodyMedium),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    if (current != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        // The record's artist rather than the track's
-                        // performer: it is whose record this is, which is what
-                        // the browsing area files it under.
-                        musicAlbumArtistForFile(ref, current, l10n),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        musicAlbumForFile(ref, current, l10n),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
 
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: BifrostSpace.s24),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: Semantics(
@@ -199,13 +266,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: BifrostSpace.s16),
 
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: _Progress(status: state.status),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: BifrostSpace.s16),
 
                     // Stop, back, play, forward — the order every machine with
                     // these four keys prints them in.
@@ -220,7 +287,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.stop()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: l10n.audioPrevious,
                           iconSize: 40,
@@ -229,7 +296,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.previous()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: state.isPlaying
                               ? l10n.audioPause
@@ -244,7 +311,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               ? null
                               : () => unawaited(controller.togglePlaying()),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: BifrostSpace.s8),
                         IconButton(
                           tooltip: l10n.audioNext,
                           iconSize: 40,
@@ -267,7 +334,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     // hardware keys are the volume, and on a desktop this is
                     // the screen an owner is on when they reach for it.
                     if (Breakpoint.from(context) != Breakpoint.phone) ...[
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: BifrostSpace.s8),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 320),
                         child: const _Volume(),
@@ -284,6 +351,140 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   }
 }
 
+/// Every line of text in [style] exactly [style]'s line high, whatever font
+/// draws its glyphs.
+StrutStyle _lineOf(TextStyle? style) => StrutStyle.fromTextStyle(
+  style ?? const TextStyle(),
+  forceStrutHeight: true,
+);
+
+/// The sleeve over the rest of the player, the sleeve taking the height the
+/// rest leaves.
+///
+/// The rest (the words, the bars, the seek bar, the transport and the
+/// volume) is laid out first, at its own height; the sleeve takes what is
+/// left of [room] after it and the [gap], never more than [largest] and
+/// never less than [smallest]. Where even [smallest] does not fit, the two
+/// are taller than [room] and the page scrolls. Both are centred across, and
+/// the pair is centred down [room] when it is shorter.
+///
+/// The sleeve's slot is given its side as its height (a [LayoutBuilder]
+/// there reads it).
+class _SleeveAbove extends MultiChildRenderObjectWidget {
+  _SleeveAbove({
+    required this.room,
+    required this.largest,
+    required this.smallest,
+    required this.gap,
+    required Widget sleeve,
+    required Widget rest,
+  }) : super(children: [sleeve, rest]);
+
+  final double room;
+  final double largest;
+  final double smallest;
+  final double gap;
+
+  @override
+  _RenderSleeveAbove createRenderObject(BuildContext context) =>
+      _RenderSleeveAbove(room, largest, smallest, gap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSleeveAbove renderObject,
+  ) {
+    renderObject
+      ..room = room
+      ..largest = largest
+      ..smallest = smallest
+      ..gap = gap;
+  }
+}
+
+class _SleeveAboveData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderSleeveAbove extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _SleeveAboveData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _SleeveAboveData> {
+  _RenderSleeveAbove(this._room, this._largest, this._smallest, this._gap);
+
+  double get room => _room;
+  double _room;
+  set room(double value) {
+    if (value == _room) return;
+    _room = value;
+    markNeedsLayout();
+  }
+
+  double get largest => _largest;
+  double _largest;
+  set largest(double value) {
+    if (value == _largest) return;
+    _largest = value;
+    markNeedsLayout();
+  }
+
+  double get smallest => _smallest;
+  double _smallest;
+  set smallest(double value) {
+    if (value == _smallest) return;
+    _smallest = value;
+    markNeedsLayout();
+  }
+
+  double get gap => _gap;
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _SleeveAboveData) {
+      child.parentData = _SleeveAboveData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final sleeve = firstChild!;
+    final rest = childAfter(sleeve)!;
+    final width = constraints.maxWidth;
+
+    rest.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+    final left = room - gap - rest.size.height;
+    final side = math.max(smallest, math.min(largest, left));
+    sleeve.layout(
+      BoxConstraints(maxWidth: width, maxHeight: side),
+      parentUsesSize: true,
+    );
+
+    final total = sleeve.size.height + gap + rest.size.height;
+    size = constraints.constrain(Size(width, math.max(room, total)));
+    final top = (size.height - total) / 2;
+    (sleeve.parentData! as _SleeveAboveData).offset = Offset(
+      (width - sleeve.size.width) / 2,
+      top,
+    );
+    (rest.parentData! as _SleeveAboveData).offset = Offset(
+      (width - rest.size.width) / 2,
+      top + sleeve.size.height + gap,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
 /// What happens when the queue runs out.
 class _RepeatButton extends ConsumerWidget {
   const _RepeatButton();
@@ -291,23 +492,19 @@ class _RepeatButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final mode = ref.watch(audioPlaybackControllerProvider).repeat;
 
-    return IconButton(
+    // Off is drawn, not hidden: a control that vanished when it was doing
+    // nothing would be one the owner could not find to turn on.
+    return _Toggle(
+      on: mode != QueueRepeat.off,
+      // The tooltip names the state, so it is what a screen reader hears.
       tooltip: switch (mode) {
         QueueRepeat.off => l10n.audioRepeatOff,
         QueueRepeat.all => l10n.audioRepeatAll,
         QueueRepeat.one => l10n.audioRepeatOne,
       },
-      // Off is drawn, not hidden: a control that vanished when it was doing
-      // nothing would be one the owner could not find to turn on.
-      color: mode == QueueRepeat.off
-          ? theme.colorScheme.onSurfaceVariant
-          : theme.colorScheme.primary,
-      icon: Icon(
-        mode == QueueRepeat.one ? Icons.repeat_one : Icons.repeat,
-      ),
+      icon: mode == QueueRepeat.one ? Icons.repeat_one : Icons.repeat,
       onPressed: () => unawaited(
         ref.read(audioPlaybackControllerProvider.notifier).cycleRepeat(),
       ),
@@ -327,16 +524,52 @@ class _LyricsButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final showing = ref.watch(lyricsVisibilityProvider);
 
-    return IconButton(
+    return _Toggle(
+      on: showing,
       tooltip: showing ? l10n.lyricsHide : l10n.lyricsShow,
-      color: showing
-          ? theme.colorScheme.primary
-          : theme.colorScheme.onSurfaceVariant,
-      icon: Icon(showing ? Icons.lyrics : Icons.lyrics_outlined),
+      // The filled glyph while the words are showing, the outline while not.
+      icon: showing ? Icons.lyrics : Icons.lyrics_outlined,
       onPressed: ref.read(lyricsVisibilityProvider.notifier).toggle,
+    );
+  }
+}
+
+/// One of the bar's two toggles, told by more than its colour.
+///
+/// On, its glyph is the accent on the accent's tint, the tone Bifrost's
+/// theme gives a selected segment; off, it is muted with nothing behind
+/// it. The tone is what tells repeating the queue from not repeating, whose
+/// glyph is the same.
+class _Toggle extends StatelessWidget {
+  const _Toggle({
+    required this.on,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final bool on;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = BifrostColors.of(context);
+
+    return Ink(
+      decoration: ShapeDecoration(
+        color: on ? colours.accentTint : null,
+        shape: const CircleBorder(),
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        color: on ? colours.accent : colours.muted,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      ),
     );
   }
 }
@@ -403,37 +636,29 @@ class _ProgressState extends ConsumerState<_Progress> {
     final value = _dragging ?? fraction;
 
     final label = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
 
     return Column(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            // Room to grab, without a knob the size of a coin sitting on a
-            // four-pixel line.
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-          ),
-          child: Slider(
-            value: value ?? 0,
-            // A track whose length the engine has not worked out yet cannot be
-            // seeked into: there is nothing to be a fraction of.
-            onChanged: duration == null
-                ? null
-                : (next) => setState(() => _dragging = next),
-            onChangeEnd: duration == null
-                ? null
-                : (next) {
-                    setState(() => _dragging = null);
-                    unawaited(
-                      ref
-                          .read(audioPlaybackControllerProvider.notifier)
-                          .seekTo(duration * next),
-                    );
-                  },
-          ),
+        // The theme's slider, as the volume's is.
+        Slider(
+          value: value ?? 0,
+          // A track whose length the engine has not worked out yet cannot be
+          // seeked into: there is nothing to be a fraction of.
+          onChanged: duration == null
+              ? null
+              : (next) => setState(() => _dragging = next),
+          onChangeEnd: duration == null
+              ? null
+              : (next) {
+                  setState(() => _dragging = null);
+                  unawaited(
+                    ref
+                        .read(audioPlaybackControllerProvider.notifier)
+                        .seekTo(duration * next),
+                  );
+                },
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

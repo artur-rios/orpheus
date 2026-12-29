@@ -10,9 +10,11 @@ import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
 import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/page_end.dart';
 import 'music_browser.dart';
 import 'music_display_name.dart';
 import 'music_library_view.dart';
+import 'music_rows.dart';
 import 'music_scope.dart';
 
 /// The Genres area.
@@ -111,27 +113,31 @@ class _GenreList extends ConsumerWidget {
     final genres = genresIn(entries);
 
     return ListView.builder(
+      padding: pageEndPadding(context),
       itemCount: genres.length,
       itemBuilder: (context, index) {
         final genre = genres[index];
         final name = genre.name ?? l10n.genreUnknown;
         final count = l10n.musicTrackCount(genre.tracks.length);
         final duration = genre.duration;
+        // The count alone where any length is unknown: a total that skipped
+        // the tracks it could not measure would be a number nobody can read.
+        final summary = duration == null
+            ? count
+            : l10n.genreRowSummary(count, formatPlaybackPosition(duration));
+        final phone = ThreeButtonRow.onPhone(context);
 
         return _GenreMenu(
           genre: genre,
           builder: (context, menu) => ListTile(
-            title: Text(name),
-            // The count alone where any length is unknown: a total that skipped
-            // the tracks it could not measure would be a number nobody can read.
-            subtitle: Text(
-              duration == null
-                  ? count
-                  : l10n.genreRowSummary(
-                      count,
-                      formatPlaybackPosition(duration),
-                    ),
-            ),
+            // An artist's row's room and its pair of lines on a phone, one
+            // height for every row; from the medium tier up, as it was.
+            contentPadding: ThreeButtonRow.padding(context),
+            horizontalTitleGap: ThreeButtonRow.gap(context),
+            title: phone
+                ? ThreeButtonRow.pair(context, name: name, line: summary)
+                : Text(name),
+            subtitle: phone ? null : Text(summary),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

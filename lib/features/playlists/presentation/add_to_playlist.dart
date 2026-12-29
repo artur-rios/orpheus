@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,10 +29,10 @@ Future<void> startAddToPlaylist(
   // Taken before the first wait: the row this was started from may be gone
   // by the time the owner has answered.
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+  final say = playlistToastFrom(context);
   final playlists = ref.read(playlistsControllerProvider.notifier);
 
-  final choice = await showDialog<_Choice>(
+  final choice = await showBifrostDialogRoute<_Choice>(
     context: context,
     builder: (context) => const _PlaylistPicker(),
   );
@@ -46,8 +47,11 @@ Future<void> startAddToPlaylist(
   final present = current.pathsIn();
   var skipDuplicates = false;
   if (songs.any((song) => present.contains(song.file.path))) {
-    final answer = await showDialog<_Duplicates>(
+    // A question: a sheet on a phone, and left unanswered — the barrier,
+    // back, the sheet dragged away — the same as Cancel.
+    final answer = await showBifrostDialogRoute<_Duplicates>(
       context: context,
+      size: BifrostDialogSize.confirmation,
       builder: (context) => _DuplicatesDialog(name: current.name),
     );
     if (answer == null) return;
@@ -61,18 +65,14 @@ Future<void> startAddToPlaylist(
       songs,
       skipDuplicates: skipDuplicates,
     );
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          added == 0
-              ? l10n.playlistNothingAdded
-              : l10n.playlistAdded(added, current.name),
-        ),
-      ),
+    say(
+      added == 0
+          ? l10n.playlistNothingAdded
+          : l10n.playlistAdded(added, current.name),
     );
   } on Object catch (error) {
     _log.warning('Could not add to ${chosen.id}: $error');
-    messenger.showSnackBar(SnackBar(content: Text(l10n.playlistSaveFailed)));
+    say(l10n.playlistSaveFailed);
   }
 }
 
@@ -112,28 +112,24 @@ class _PlaylistPicker extends ConsumerWidget {
       ref.watch(playlistsControllerProvider).value ?? const <Playlist>[],
     );
 
-    return AlertDialog(
-      title: Text(l10n.playlistAddToTitle),
-      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-      content: SizedBox(
-        width: 360,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
+    return BifrostDialogLayout(
+      title: l10n.playlistAddToTitle,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: Text(l10n.playlistAddToNew),
+            onTap: () => Navigator.of(context).pop(const _Choice(null)),
+          ),
+          for (final playlist in all)
             ListTile(
-              leading: const Icon(Icons.add),
-              title: Text(l10n.playlistAddToNew),
-              onTap: () => Navigator.of(context).pop(const _Choice(null)),
+              leading: const Icon(Icons.queue_music),
+              title: Text(playlist.name, overflow: TextOverflow.ellipsis),
+              subtitle: Text(l10n.playlistSongCount(playlist.entries.length)),
+              onTap: () => Navigator.of(context).pop(_Choice(playlist)),
             ),
-            for (final playlist in all)
-              ListTile(
-                leading: const Icon(Icons.queue_music),
-                title: Text(playlist.name, overflow: TextOverflow.ellipsis),
-                subtitle: Text(l10n.playlistSongCount(playlist.entries.length)),
-                onTap: () => Navigator.of(context).pop(_Choice(playlist)),
-              ),
-          ],
-        ),
+        ],
       ),
       actions: [
         TextButton(
@@ -155,8 +151,12 @@ class _DuplicatesDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return AlertDialog(
-      title: Text(l10n.playlistDuplicateTitle(name)),
+    return BifrostDialogLayout(
+      title: l10n.playlistDuplicateTitle(name),
+      size: BifrostDialogSize.confirmation,
+      // The question is the whole of it: its title asks, and its answers say
+      // what each does.
+      content: const SizedBox.shrink(),
       actions: [
         TextButton(
           // Focused, as in the confirmation dialog: a return pressed without

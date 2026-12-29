@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -27,12 +28,13 @@ class PlaylistNameDialog extends StatefulWidget {
   final String initialName;
 
   /// Asks, and answers the name trimmed — or `null` when the owner cancelled.
+  /// A full-screen form on a phone, a centred dialog from 600 px.
   static Future<String?> ask(
     BuildContext context, {
     required String title,
     required String confirmLabel,
     String initialName = '',
-  }) => showDialog<String>(
+  }) => showBifrostDialogRoute<String>(
     context: context,
     builder: (context) => PlaylistNameDialog(
       title: title,
@@ -81,8 +83,8 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return AlertDialog(
-      title: Text(widget.title),
+    return BifrostDialogLayout(
+      title: widget.title,
       content: TextField(
         controller: _text,
         autofocus: true,

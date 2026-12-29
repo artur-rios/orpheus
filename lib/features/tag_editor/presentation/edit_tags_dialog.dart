@@ -1,27 +1,29 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/breakpoints.dart';
 import '../../autofill/domain/autofill_field.dart';
 import '../../autofill/domain/tag_writer.dart';
 import '../../autofill/presentation/autofill_field_names.dart';
 import '../../library/domain/music_entry.dart';
 import '../../playback/presentation/music_display_name.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/tag_edit_controller.dart';
 import '../domain/tag_edits.dart';
 import 'tag_edit_messages.dart';
 
 /// The form one track's tags are edited in by hand.
 ///
-/// A dialog on a wide window and the whole screen on a phone, where a dialog
-/// with ten fields in it would leave the keyboard nowhere to go. Pops `true`
-/// once the edit was written, and nothing otherwise.
+/// A dialog on a wide window and a full-screen form on a phone, where a
+/// dialog with ten fields in it would leave the keyboard nowhere to go: laid
+/// out by Bifrost's dialog layout, so it is opened with
+/// `showBifrostDialogRoute`. Pops `true` once the edit was written, and
+/// nothing otherwise.
 class EditTagsDialog extends ConsumerStatefulWidget {
   /// Creates the form.
   const EditTagsDialog({required this.entry, super.key});
@@ -112,7 +114,6 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
         problems.isEmpty &&
         tagEdits(state.tags, form).isNotEmpty;
 
-    final title = Text(l10n.tagEditTitle);
     final subtitle = Text(
       musicTitleOf(widget.entry, l10n),
       maxLines: 1,
@@ -121,7 +122,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
     );
     final body = switch (state.stage) {
       TagEditStage.loading => const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.all(BifrostSpace.s16),
         child: Center(child: CircularProgressIndicator()),
       ),
       TagEditStage.unwritable => Text(
@@ -131,42 +132,30 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
       ),
       _ => _formView(l10n, state, problems),
     };
-    final actions = _actions(l10n, state, canSave);
 
-    if (Breakpoint.from(context) == Breakpoint.phone) {
-      return Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(leading: const CloseButton(), title: title),
-          body: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              subtitle,
-              const SizedBox(height: AppSpacing.md),
-              body,
-            ],
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: AppSpacing.sm,
-                children: actions,
-              ),
-            ),
-          ),
+    return BifrostDialogLayout(
+      title: l10n.tagEditTitle,
+      // As wide as Bifrost's dialog lets it be, read or still reading: a
+      // form that widened when the file had been read would jump.
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            subtitle,
+            const SizedBox(height: BifrostSpace.s16),
+            body,
+          ],
         ),
-      );
-    }
-
-    return AlertDialog(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [title, subtitle],
       ),
-      content: SizedBox(width: 480, child: SingleChildScrollView(child: body)),
-      actions: actions,
+      // A refused save says so where it is seen without scrolling, above the
+      // Save that was pressed.
+      notice: switch (state.refusal) {
+        final refusal? => TagEditAccessRefusal(refusal: refusal),
+        null => null,
+      },
+      actions: _actions(l10n, state, canSave),
     );
   }
 
@@ -175,14 +164,13 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
     TagEditState state,
     Map<AutofillField, NumberProblem> problems,
   ) {
-    final theme = Theme.of(context);
     final tags = state.tags;
     final busy = state.stage != TagEditStage.editing;
     final notWritable = [
       for (final field in AutofillField.values)
         if (!tags.writable.contains(field)) autofillFieldName(l10n, field),
     ];
-    const gap = SizedBox(height: AppSpacing.sm);
+    const gap = SizedBox(height: BifrostSpace.s8);
 
     Widget field(AutofillField f) => TextField(
       key: ValueKey(f),
@@ -208,12 +196,10 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: field(left)),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
         Expanded(child: field(right)),
       ],
     );
-
-    final error = TextStyle(color: theme.colorScheme.error);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,11 +228,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
         ],
         if (state.outcome case final outcome?) ...[
           gap,
-          Text(writeOutcomeMessage(l10n, outcome), style: error),
-        ],
-        if (state.refusal case final refusal?) ...[
-          gap,
-          TagEditAccessRefusal(refusal: refusal),
+          IconBesideText.error(writeOutcomeMessage(l10n, outcome)),
         ],
       ],
     );
@@ -279,7 +261,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                       const Icon(Icons.broken_image_outlined, size: 48),
                 ),
         ),
-        const SizedBox(width: AppSpacing.md),
+        const SizedBox(width: BifrostSpace.s16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,10 +270,10 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                 autofillFieldName(l10n, AutofillField.cover),
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: BifrostSpace.s4),
               Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
+                spacing: BifrostSpace.s8,
+                runSpacing: BifrostSpace.s4,
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.image_outlined),
@@ -312,10 +294,7 @@ class _EditTagsDialogState extends ConsumerState<EditTagsDialog> {
                 ],
               ),
               if (_coverNotImage)
-                Text(
-                  l10n.tagEditCoverNotImage,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+                IconBesideText.error(l10n.tagEditCoverNotImage),
             ],
           ),
         ),

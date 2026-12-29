@@ -125,8 +125,8 @@ result in a file beside its own settings.
 - **Says what you actually listen to** — total plays, and the most played
   tracks, artists, records and genres, counted from your own listening and
   nobody else's.
-- **Adapts to the window**: a rail down the side on a desktop, a bar across the
-  bottom on a phone, and the same rules at every width in between.
+- **Adapts to the window**: a sidebar down the side on a desktop, a bar across
+  the bottom on a phone, a rail in between, and the same rules at every width.
 - **Light and dark, English and Brazilian Portuguese.**
 
 ## What it doesn't do

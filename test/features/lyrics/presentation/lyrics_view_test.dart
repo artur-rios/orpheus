@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -128,6 +129,63 @@ void main() {
 
       expect(lit.style?.color, AppTheme.light.colorScheme.primary);
       expect(unlit.style?.color, isNot(AppTheme.light.colorScheme.primary));
+    },
+  );
+
+  testWidgets(
+    'GivenTheWordsAreShowing_WhenALineIsNotBeingSung_ThenItIsInTheMutedTone',
+    (tester) async {
+      final harness = await playing(tester, lyrics: sheet);
+      await showLyrics(tester);
+
+      await reachPosition(tester, harness, const Duration(seconds: 25));
+
+      final muted = AppTheme.light.extension<BifrostColors>()!.muted;
+      for (final line in const ['The opening line', 'The closing line']) {
+        expect(tester.widget<Text>(find.text(line)).style?.color, muted);
+      }
+      expect(
+        tester.widget<Text>(find.text('The second line')).style?.fontWeight,
+        FontWeight.w600,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenNoWordsOnASmallPhoneWithLargeText_WhenTheyAreAskedFor_ThenTheNoteIsReadWhole',
+    (tester) async {
+      final harness = Harness(library: library);
+      await harness.library();
+      await harness
+          .read(audioPlaybackControllerProvider.notifier)
+          .playAlbum(library.first.file);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpHarness(
+        harness,
+        const NowPlayingScreen(),
+        window: const Size(360, 640),
+      );
+
+      await showLyrics(tester);
+
+      expect(tester.takeException(), isNull);
+      // The panel keeps the sleeve's room; what does not fit in it scrolls
+      // within it, down to the last of the note.
+      final note = find.textContaining('an .lrc file beside the track');
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(LyricsPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        const Offset(0, -5000),
+      );
+      await tester.pumpAndSettle();
+      final panel = tester.getRect(find.byType(LyricsPanel));
+      final words = tester.getRect(note);
+      expect(words.bottom, lessThanOrEqualTo(panel.bottom + 0.01));
     },
   );
 

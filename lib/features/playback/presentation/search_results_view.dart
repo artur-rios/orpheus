@@ -1,9 +1,9 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../library/domain/music_catalog.dart';
 import '../../library/domain/music_entry.dart';
 import '../../library/domain/music_grouping.dart';
@@ -38,7 +38,7 @@ class SearchResultsView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
           child: Text(
             l10n.searchResults(term.trim()),
             style: theme.textTheme.titleMedium,
@@ -49,7 +49,7 @@ class SearchResultsView extends ConsumerWidget {
         // narrowed search finds nothing: the way out of an empty result is to
         // widen the field, and that has to be in reach.
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
           child: _FieldSelector(selected: field),
         ),
         Expanded(

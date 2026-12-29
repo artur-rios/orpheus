@@ -1,8 +1,14 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/core/l10n/generated/app_localizations.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/metadata_source.dart';
@@ -16,6 +22,7 @@ import 'package:orpheus/features/library/domain/music_catalog.dart';
 import 'package:orpheus/features/library/domain/music_entry.dart';
 import 'package:orpheus/features/library/domain/music_grouping.dart';
 import 'package:orpheus/features/library/domain/track_metadata.dart';
+import 'package:orpheus/features/shell/presentation/async_state_view.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/fakes.dart';
@@ -147,6 +154,180 @@ void main() {
       expect(find.text('Radiohed'), findsNWidgets(2));
       expect(find.text('Radiohead'), findsWidgets);
       expect(find.text('Write 2 changes to 2 files'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenAMatchUnderReview_WhenTheAutofillPageIsDrawn_ThenAFieldThatWillChangeIsToldByMoreThanColour',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      final row = find
+          .ancestor(
+            of: find.text('Radiohed').first,
+            matching: find.byType(CheckboxListTile),
+          )
+          .first;
+      final before = find.descendant(of: row, matching: find.text('Radiohed'));
+      final after = find.descendant(of: row, matching: find.text('Radiohead'));
+      final arrow = find.descendant(
+        of: row,
+        matching: find.byIcon(Icons.arrow_forward),
+      );
+      // Both values stay, the old one first, an arrow between them.
+      expect(
+        tester.getRect(arrow).left,
+        greaterThan(tester.getRect(before).right),
+      );
+      expect(
+        tester.getRect(after).left,
+        greaterThan(tester.getRect(arrow).right),
+      );
+      // And the value it will take is set heavier than the one it has.
+      FontWeight weightOf(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style!.fontWeight ??
+          FontWeight.normal;
+      expect(weightOf(after).value, greaterThan(weightOf(before).value));
+    },
+  );
+
+  testWidgets(
+    'GivenTwoFilesUnderReview_WhenTheirCardsAreDrawn_ThenTheyStandApart',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      // The release's card, then one per file: each as drawn, its margin
+      // left out.
+      Rect drawn(int card) => tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Card).at(card),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final first = drawn(1);
+      final second = drawn(2);
+      expect(
+        second.top - first.bottom,
+        greaterThanOrEqualTo(BifrostSpace.s8),
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenALookupInFlight_WhenTheAutofillPageIsDrawn_ThenBifrostsLoadingStateSaysWhatItIsDoing',
+    (tester) async {
+      final harness = harnessFor();
+      final lookup = Completer<void>();
+      harness.metadata.hold = lookup.future;
+      addTearDown(() {
+        if (!lookup.isCompleted) lookup.complete();
+      });
+
+      // Pumped frame by frame, not settled: the spinner turns for as long
+      // as the lookup is held.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: harness.container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: AutofillScreen(
+              entries: record,
+              fields: const {AutofillField.artist},
+              kind: AutofillKind.record,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final state = tester.widget<BifrostLoadingState>(
+        find.byType(BifrostLoadingState),
+      );
+      expect(state.label, 'Looking this up on MusicBrainz…');
+      lookup.complete();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'GivenMusicBrainzCannotBeReached_WhenTheAutofillPageIsDrawn_ThenTheFailureCarriesItsIcon',
+    (tester) async {
+      final harness = harnessFor();
+      harness.metadata.failure = MetadataSourceFailure.unreachable;
+
+      await openScreen(tester, harness, {AutofillField.artist});
+
+      final icon = find.byIcon(Icons.error_outline);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.widget<Icon>(icon).color,
+        AppTheme.light.extension<BifrostColors>()!.error,
+      );
+      // Not read out: the words say it.
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      expect(find.text('MusicBrainz could not be reached.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenAFailedLookup_WhenTheAutofillPageShowsIt_ThenFocusStaysWhereItWas',
+    (tester) async {
+      final harness = harnessFor();
+      harness.metadata.failure = MetadataSourceFailure.unreachable;
+
+      await openScreen(tester, harness, {AutofillField.artist});
+
+      // The shell's failure state, in the lookup's words.
+      final view = tester.widget<ShellFailureView>(
+        find.byType(ShellFailureView),
+      );
+      expect(view.message, 'MusicBrainz could not be reached.');
+      // The state does not take the focus: a screen reader reads the
+      // sentence that says what failed before anything else, as on develop.
+      final retry = Focus.of(tester.element(find.text('Try again')));
+      expect(retry.hasPrimaryFocus, isFalse);
+      // And the retry is still reached from the keyboard.
+      for (var press = 0; press < 10 && !retry.hasPrimaryFocus; press++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(retry.hasPrimaryFocus, isTrue);
+    },
+  );
+
+  testWidgets(
+    'GivenTheAutofillPage_WhenOpenedOnADesktop_ThenItIsAPlainPageWithItsTitleOnTheInset',
+    (tester) async {
+      await openScreen(tester, harnessFor(), {AutofillField.artist});
+
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppTheme.light.extension<BifrostColors>()!.background,
+      );
+      expect(
+        tester.getSize(find.byType(AppBar)).height,
+        greaterThan(kToolbarHeight),
+      );
+      final inset = bifrostPageInset(
+        bifrostWindowClassFor(desktopWindow.width),
+      );
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Autofill tags…'),
+      );
+      expect(tester.getRect(title).left, inset);
+      // The search field starts on the same keyline.
+      expect(tester.getRect(find.byType(TextField)).left, inset);
     },
   );
 
@@ -435,6 +616,35 @@ void main() {
   );
 
   testWidgets(
+    'GivenTheOwnerRefusesWriteAccess_WhenTheRefusalIsShown_ThenItCarriesTheErrorIconBesideItsWords',
+    (tester) async {
+      final access = FakeLibraryAccess()
+        ..writeDecision = LibraryAccessDecision.denied;
+      await openScreen(tester, harnessFor(access: access), {
+        AutofillField.artist,
+      });
+
+      await tester.tap(find.text('Write 2 changes to 2 files'));
+      await tester.pumpAndSettle();
+
+      final refusal = find.byType(AutofillRefusal);
+      final icon = find.descendant(
+        of: refusal,
+        matching: find.byIcon(Icons.error_outline),
+      );
+      expect(icon, findsOneWidget);
+      expect(
+        find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
+      final words = tester.getRect(
+        find.textContaining('needs permission to change your music files'),
+      );
+      expect(tester.getRect(icon).right, lessThanOrEqualTo(words.left));
+    },
+  );
+
+  testWidgets(
     'GivenAPermanentRefusal_WhenTheOwnerTapsOpenSettings_ThenTheSystemSettingsOpen',
     (tester) async {
       final access = FakeLibraryAccess()
@@ -613,6 +823,85 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Close'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenAReleaseUnderReview_WhenItsHeaderIsDrawnOnASmallPhoneWithLargeText_ThenTheActionSitsUnderTheTextAndNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = harnessFor();
+
+      await tester.pumpHarness(
+        harness,
+        AutofillScreen(
+          entries: record,
+          fields: const {AutofillField.album},
+          kind: AutofillKind.record,
+        ),
+        window: const Size(360, 640),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final action = find.widgetWithText(TextButton, 'Different release');
+      expect(action, findsOneWidget);
+      final header = find.ancestor(of: action, matching: find.byType(Card));
+      final title = tester.getRect(
+        find.descendant(of: header, matching: find.text('OK Computer')),
+      );
+      final details = tester.getRect(
+        find.descendant(of: header, matching: find.text('Radiohead · 1997')),
+      );
+      final label = tester.getRect(
+        find.descendant(of: action, matching: find.text('Different release')),
+      );
+
+      // On a line of its own under the release's text, starting where the
+      // text starts.
+      expect(label.top, greaterThanOrEqualTo(details.bottom));
+      expect(label.left, closeTo(title.left, 0.5));
+      expect(label.right, lessThanOrEqualTo(tester.getRect(header).right));
+
+      // It still opens the other releases, once scrolled to.
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('OK Computer (Remastered)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenASmallPhoneWithLargeText_WhenTheSearchIsDrawn_ThenSearchAgainSitsUnderTheFieldAndNothingOverflows',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final harness = harnessFor();
+
+      await tester.pumpHarness(
+        harness,
+        AutofillScreen(
+          entries: record,
+          fields: const {AutofillField.album},
+          kind: AutofillKind.record,
+        ),
+        window: const Size(360, 640),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final field = tester.getRect(find.byType(TextField));
+      final again = tester.getRect(find.text('Search again'));
+      expect(again.top, greaterThanOrEqualTo(field.bottom));
+      expect(again.left, closeTo(field.left, 0.5));
+
+      await tester.enterText(find.byType(TextField), 'amnesiac');
+      await tester.tap(find.widgetWithText(TextButton, 'Search again'));
+      await tester.pumpAndSettle();
+      expect(harness.metadata.releaseQueries.last.text, 'amnesiac');
     },
   );
 

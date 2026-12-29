@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
 import 'package:orpheus/core/settings/in_memory_settings_store.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/autofill/application/autofill_controller.dart';
 import 'package:orpheus/features/autofill/domain/autofill_field.dart';
 import 'package:orpheus/features/autofill/domain/tag_writer.dart';
@@ -233,6 +235,71 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Editar tags…'), findsNothing);
     },
   );
+
+  /// The tone drawn at [point]: the colour of the smallest ink decoration
+  /// over it, or `null` where none is (the page's own tone shows).
+  Color? toneAt(WidgetTester tester, Offset point) {
+    Color? tone;
+    var smallest = double.infinity;
+    for (final ink in find.byType(Ink).evaluate()) {
+      final color = switch ((ink.widget as Ink).decoration) {
+        BoxDecoration(:final color) => color,
+        ShapeDecoration(:final color) => color,
+        _ => null,
+      };
+      final box = ink.renderObject as RenderBox?;
+      if (color == null || color.a == 0 || box == null || !box.hasSize) {
+        continue;
+      }
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final area = rect.width * rect.height;
+      if (rect.contains(point) && area < smallest) {
+        tone = color;
+        smallest = area;
+      }
+    }
+
+    return tone;
+  }
+
+  for (final (name, theme) in [
+    ('light', AppTheme.light),
+    ('dark', AppTheme.dark),
+  ]) {
+    testWidgets('GivenSongsAreSelected_WhenTheRowsAreDrawn_ThenASelectedRowIsToldByMoreThanColour'
+        ' ($name)', (tester) async {
+      final harness = Harness(library: [a, b, c, d]);
+      await tester.pumpHarness(harness, Theme(data: theme, child: area()));
+      await tester.tap(find.text('Songs'));
+      await tester.pumpAndSettle();
+
+      await hold(tester, 'Bravo');
+
+      Checkbox box(String title) => tester.widget<Checkbox>(
+        find.descendant(of: row(title), matching: find.byType(Checkbox)),
+      );
+      Finder menu(String title) => find.descendant(
+        of: find.ancestor(of: row(title), matching: find.byType(Row)).first,
+        matching: find.widgetWithIcon(IconButton, Icons.more_vert),
+      );
+      final container = BifrostColors.of(tester.element(row('Bravo')))
+          .container;
+      // Its box is ticked, and the container tone is drawn across the
+      // whole row: under its title and under its menu button alike.
+      expect(box('Bravo').value, isTrue);
+      expect(tester.widget<ListTile>(row('Bravo')).selected, isTrue);
+      expect(toneAt(tester, tester.getCenter(find.text('Bravo'))), container);
+      expect(toneAt(tester, tester.getCenter(menu('Bravo'))), container);
+      // A row that is not picked has neither.
+      expect(box('Alpha').value, isFalse);
+      expect(tester.widget<ListTile>(row('Alpha')).selected, isFalse);
+      expect(
+        toneAt(tester, tester.getCenter(find.text('Alpha'))),
+        isNot(container),
+      );
+      expect(toneAt(tester, tester.getCenter(menu('Alpha'))), isNot(container));
+    });
+  }
 
   testWidgets(
     'GivenNothingSelected_WhenARowIsShiftClicked_ThenItIsSelectedAndNothingPlays',

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/features/playback/domain/track_energy.dart';
 import 'package:orpheus/features/playback/presentation/sound_bars.dart';
 
@@ -96,6 +97,42 @@ void main() {
       await run(tester, 10);
 
       expect(risen(tester), 0);
+    },
+  );
+
+  testWidgets(
+    'GivenTheSoundBars_WhenTheyArePainted_ThenEveryBarIsTheAccent',
+    (tester) async {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: const MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: Scaffold(
+                body: SoundBars(isPlaying: false, position: Duration.zero),
+              ),
+            ),
+          ),
+        );
+        // Past the theme's own change from the one before.
+        await tester.pumpAndSettle();
+
+        final painter =
+            tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: find.byType(SoundBars),
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as SoundBarsPainter;
+        // The bars' two ends are both the accent, so every bar between them
+        // is: only how lit a bar is varies, with its level.
+        expect(painter.hot, theme.colorScheme.primary);
+        expect(painter.cool, theme.colorScheme.primary);
+      }
     },
   );
 }

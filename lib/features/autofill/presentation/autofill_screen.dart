@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/library_access.dart';
 import '../../library/domain/music_entry.dart';
+import '../../shell/presentation/async_state_view.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/autofill_controller.dart';
 import '../domain/autofill_field.dart';
 import '../domain/metadata_source.dart';
@@ -97,8 +100,12 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
       if (_query.text != query) _query.text = query;
     });
 
+    // A page of its own, pushed over the shell: the window's background and
+    // its own bar, in a page's form (the display title and the taller
+    // toolbar from the medium class up, on the page inset).
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.autofillAction)),
+      backgroundColor: BifrostColors.of(context).background,
+      appBar: bifrostPageBar(context, AppBar(title: Text(l10n.autofillAction))),
       body: switch (state.stage) {
         AutofillStage.idle ||
         AutofillStage.searching => _Waiting(text: l10n.autofillSearching),
@@ -118,14 +125,14 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
       bottomNavigationBar: switch (state.stage) {
         AutofillStage.reviewing => _WriteBar(state: state),
         AutofillStage.writing => Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: autofillBarPadding(context),
           child: OutlinedButton(
             onPressed: controller.cancel,
             child: Text(l10n.autofillCancel),
           ),
         ),
         AutofillStage.finished => Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: autofillBarPadding(context),
           child: FilledButton(
             onPressed: () => Navigator.pop(context),
             child: Text(l10n.autofillClose),
@@ -137,24 +144,26 @@ class _AutofillScreenState extends ConsumerState<AutofillScreen> {
   }
 }
 
+/// The padding of the action at the foot of an autofill page: the page's
+/// inset either side, so the action lines up with the page's text, and the
+/// gap the page keeps above and below it.
+EdgeInsets autofillBarPadding(BuildContext context) => EdgeInsets.symmetric(
+  horizontal: context.bifrostPageInset,
+  vertical: BifrostSpace.s16,
+);
+
+/// Bifrost's loading state, saying what is being waited for.
 class _Waiting extends StatelessWidget {
   const _Waiting({required this.text});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CircularProgressIndicator(),
-        const SizedBox(height: AppSpacing.md),
-        Text(text),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ShellStateScroll(child: BifrostLoadingState(label: text));
 }
 
+/// The lookup's failure: the shell's failure state, in the lookup's words.
 class _Failed extends StatelessWidget {
   const _Failed({required this.failure, required this.onRetry});
 
@@ -165,19 +174,14 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            failure == MetadataSourceFailure.rateLimited
-                ? l10n.autofillRateLimited
-                : l10n.autofillUnreachable,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(onPressed: onRetry, child: Text(l10n.autofillTryAgain)),
-        ],
-      ),
+    return ShellFailureView(
+      message: failure == MetadataSourceFailure.rateLimited
+          ? l10n.autofillRateLimited
+          : l10n.autofillUnreachable,
+      retryLabel: l10n.autofillTryAgain,
+      // As it always was: the state does not move the focus.
+      focusesRetry: false,
+      onRetry: onRetry,
     );
   }
 }
@@ -195,28 +199,43 @@ class _Review extends ConsumerWidget {
     final controller = ref.read(autofillControllerProvider.notifier);
     final release = state.release;
 
+    final field = TextField(
+      controller: query,
+      decoration: InputDecoration(labelText: l10n.autofillSearchLabel),
+      onSubmitted: (text) => unawaited(controller.search(text)),
+    );
+    void searchAgain() => unawaited(controller.search(query.text));
+
+    // The page's inset on every side: a pushed page.
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: query,
-                decoration: InputDecoration(
-                  labelText: l10n.autofillSearchLabel,
-                ),
-                onSubmitted: (text) => unawaited(controller.search(text)),
+        // On a phone the action has a line of its own under the field, at
+        // its edge: beside it, it leaves the field no room for the words,
+        // and with large text it does not fit at all.
+        if (Breakpoint.from(context) == Breakpoint.phone)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              field,
+              BifrostLinkButton(
+                onPressed: searchAgain,
+                label: Text(l10n.autofillSearchAgain),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            TextButton(
-              onPressed: () => unawaited(controller.search(query.text)),
-              child: Text(l10n.autofillSearchAgain),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: BifrostSpace.s8),
+              TextButton(
+                onPressed: searchAgain,
+                child: Text(l10n.autofillSearchAgain),
+              ),
+            ],
+          ),
+        const SizedBox(height: BifrostSpace.s16),
         if (release == null)
           Text(l10n.autofillNothingFound, style: theme.textTheme.titleMedium)
         else ...[
@@ -227,7 +246,7 @@ class _Review extends ConsumerWidget {
           if (state.refusal != null) AutofillRefusal(decision: state.refusal!),
           if (state.coverMissing)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: BifrostSpace.s8),
               child: Text(
                 l10n.autofillCoverMissing,
                 style: theme.textTheme.bodySmall,
@@ -235,7 +254,7 @@ class _Review extends ConsumerWidget {
             ),
           if (state.coverUnavailable)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: BifrostSpace.s8),
               child: Text(
                 l10n.autofillCoverUnavailable,
                 style: theme.textTheme.bodySmall,
@@ -271,13 +290,30 @@ class _ReleaseHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
+    final tile = ListTile(
+      title: Text(release.title, style: theme.textTheme.titleMedium),
+      subtitle: Text(_describe(release)),
+    );
+    if (candidates.length < 2) return Card(child: tile);
+
+    // The other releases are offered on a line of their own under the
+    // release's text, at its keyline: beside the title, a button competes
+    // with it for one row and loses on a phone.
     return Card(
-      child: ListTile(
-        title: Text(release.title, style: theme.textTheme.titleMedium),
-        subtitle: Text(_describe(release)),
-        trailing: candidates.length < 2
-            ? null
-            : MenuAnchor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tile,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: BifrostSpace.s16,
+              end: BifrostSpace.s16,
+              bottom: BifrostSpace.s4,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MenuAnchor(
                 menuChildren: [
                   for (final candidate in candidates)
                     MenuItemButton(
@@ -291,11 +327,14 @@ class _ReleaseHeader extends ConsumerWidget {
                       ),
                     ),
                 ],
-                builder: (context, menu, _) => TextButton(
+                builder: (context, menu, _) => BifrostLinkButton(
                   onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                  child: Text(l10n.autofillDifferentRelease),
+                  label: Text(l10n.autofillDifferentRelease),
                 ),
               ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -322,18 +361,12 @@ class AutofillRefusal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: BifrostSpace.s8),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              l10n.autofillAccessRefused,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          ),
+          Expanded(child: IconBesideText.error(l10n.autofillAccessRefused)),
           if (decision == LibraryAccessDecision.deniedPermanently)
             TextButton(
               onPressed: () => unawaited(
@@ -361,7 +394,7 @@ class _ProposalCard extends ConsumerWidget {
     final controller = ref.read(autofillControllerProvider.notifier);
     final path = proposal.entry.file.path;
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: BifrostColors.of(context).muted,
     );
     final allTicked = proposal.acceptedCount == proposal.changes.length;
 
@@ -373,9 +406,12 @@ class _ProposalCard extends ConsumerWidget {
       null => null,
     };
 
+    // Apart from the next file's: the theme's cards have no margin, and two
+    // that touch read as one with notches in it.
     return Card(
+      margin: const EdgeInsets.only(bottom: BifrostSpace.s8),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.all(BifrostSpace.s8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -434,11 +470,21 @@ class _ProposalCard extends ConsumerWidget {
                           ),
                           const Padding(
                             padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
+                              horizontal: BifrostSpace.s4,
                             ),
                             child: Icon(Icons.arrow_forward, size: 14),
                           ),
-                          Flexible(child: Text(_shown(change.after))),
+                          // The value it will take, at the strong weight:
+                          // told from the one it has by more than where it
+                          // sits.
+                          Flexible(
+                            child: Text(
+                              _shown(change.after),
+                              style: TextStyle(
+                                fontWeight: BifrostTypeScale.bodyStrong.weight,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -462,7 +508,7 @@ class _CoverChange extends StatelessWidget {
     children: [
       _thumb(before),
       const Padding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        padding: EdgeInsets.symmetric(horizontal: BifrostSpace.s4),
         child: Icon(Icons.arrow_forward, size: 14),
       ),
       _thumb(after),
@@ -492,7 +538,7 @@ class _WriteBar extends ConsumerWidget {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: autofillBarPadding(context),
         child: FilledButton(
           onPressed: state.acceptedCount == 0
               ? null
@@ -537,7 +583,7 @@ class _Summary extends StatelessWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(context.bifrostPageInset),
       children: [
         Text(l10n.autofillWritten(written), style: theme.textTheme.titleMedium),
         for (final MapEntry(key: path, value: outcome) in refused.entries)

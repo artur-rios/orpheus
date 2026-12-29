@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../library/domain/audio_file.dart';
 import '../../playback/application/audio_playback_controller.dart';
@@ -36,33 +36,46 @@ class PlaybackBar extends ConsumerWidget {
   /// behind it. Derived from [artSize] rather than a second hardcoded number —
   /// a second copy is exactly what lets the margin drift out of step with the
   /// thing it exists to leave room around.
-  static const double height = artSize + AppSpacing.sm * 2;
+  static const double height = artSize + BifrostSpace.s8 * 2;
+
+  /// The largest text scale the bar is drawn at.
+  ///
+  /// Where the title's line and the record's under it (22 and 20 pixels at
+  /// the normal size) fill the [height] the bar leaves them, less the 4
+  /// pixels above and below: larger text would run out of a bar that does not
+  /// grow. Material's own navigation bar stops its labels the same way.
+  static const double maxTextScale = 1.5;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final state = ref.watch(audioPlaybackControllerProvider);
 
+    // No surface of its own: the shell's footer is behind it, the phone's bar
+    // or a panel, and its ink is drawn there.
     return Semantics(
       container: true,
       label: l10n.playbackBarLabel,
-      child: Material(
-        color: theme.colorScheme.surfaceContainerHigh,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // A skipped track is named above the bar rather than replacing
-            // what is playing, because the queue has already moved on and the
-            // owner is listening to the next one.
-            if (state.lastSkipped case final skipped?)
-              _SkipNotice(file: skipped),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // A skipped track is named above the bar rather than replacing what
+          // is playing, because the queue has already moved on and the owner
+          // is listening to the next one.
+          if (state.lastSkipped case final skipped?) _SkipNotice(file: skipped),
 
-            if (state.stage == AudioStage.allFailed) const _NothingPlayable(),
+          if (state.stage == AudioStage.allFailed) const _NothingPlayable(),
 
-            const SizedBox(height: height, child: _Bar()),
-          ],
-        ),
+          // The bar keeps its height at every text size, so its text stops
+          // growing where its two lines fill it.
+          SizedBox(
+            height: height,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: maxTextScale,
+              child: const _Bar(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -87,12 +100,12 @@ class _Bar extends ConsumerWidget {
     if (current == null) {
       return Row(
         children: [
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: BifrostSpace.s16),
           Icon(
             Icons.music_note_outlined,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: BifrostSpace.s16),
           Expanded(
             child: Text(
               l10n.playbackNothingPlaying,
@@ -102,7 +115,7 @@ class _Bar extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: BifrostSpace.s16),
         ],
       );
     }
@@ -111,7 +124,10 @@ class _Bar extends ConsumerWidget {
 
     return Row(
       children: [
-        const SizedBox(width: AppSpacing.sm),
+        // The sleeve itself (inside its tap target's padding) starts where
+        // the footer's other rows do: the scan strip's text, the notices,
+        // "Nothing is playing".
+        const SizedBox(width: BifrostSpace.s12),
         // The sleeve opens the player. A picture in a bar that is on screen
         // all session is the thing an owner reaches for when they want to see
         // what is playing.
@@ -119,22 +135,22 @@ class _Bar extends ConsumerWidget {
           button: true,
           child: InkWell(
             onTap: () => unawaited(NowPlayingScreen.show(context)),
-            borderRadius: BorderRadius.circular(AppSpacing.sm),
+            borderRadius: BorderRadius.circular(BifrostSpace.s8),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
+              padding: const EdgeInsets.all(BifrostSpace.s4),
               child: AlbumArt(
                 coverId: entry.metadata.coverId,
-                side: PlaybackBar.artSize - AppSpacing.sm,
+                side: PlaybackBar.artSize - BifrostSpace.s8,
               ),
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
         Expanded(
           child: InkWell(
             onTap: () => unawaited(NowPlayingScreen.show(context)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +184,7 @@ class _Bar extends ConsumerWidget {
         // the full player is one tap away.
         if (!compact) ...[
           _Position(status: state.status),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: BifrostSpace.s8),
         ],
         // On every arrangement, including the phone, which it was not on
         // before. Stop and the chevron are still desktop-only — one is the
@@ -218,7 +234,7 @@ class _Bar extends ConsumerWidget {
             onPressed: () => unawaited(NowPlayingScreen.show(context)),
           ),
         ],
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
       ],
     );
   }
@@ -238,10 +254,13 @@ class _ResumePrompt extends ConsumerWidget {
 
     return Row(
       children: [
-        const SizedBox(width: AppSpacing.md),
+        const SizedBox(width: BifrostSpace.s16),
         Expanded(
+          // Two lines, which the bar has the height for: the time is what
+          // the owner decides on, and one line on a phone cut it off.
           child: Text(
             l10n.audioResumePrompt(formatPlaybackPosition(at)),
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -249,12 +268,12 @@ class _ResumePrompt extends ConsumerWidget {
           onPressed: () => unawaited(controller.startOver()),
           child: Text(l10n.audioStartOver),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: BifrostSpace.s8),
         FilledButton(
           onPressed: () => unawaited(controller.resume()),
           child: Text(l10n.audioResume),
         ),
-        const SizedBox(width: AppSpacing.md),
+        const SizedBox(width: BifrostSpace.s16),
       ],
     );
   }
@@ -314,7 +333,7 @@ class _Notice extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: theme.colorScheme.errorContainer,
-      padding: const EdgeInsets.only(left: AppSpacing.md),
+      padding: const EdgeInsets.only(left: BifrostSpace.s16),
       child: Row(
         children: [
           Expanded(

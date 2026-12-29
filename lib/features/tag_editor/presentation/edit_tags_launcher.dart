@@ -1,3 +1,4 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -11,17 +12,18 @@ import 'edit_tags_dialog.dart';
 /// closed without writing it.
 Future<bool> startTagEdit(BuildContext context, MusicEntry entry) async {
   // Both taken now: the menu that opened the editor may be gone by the time
-  // it closes.
-  final messenger = ScaffoldMessenger.maybeOf(context);
+  // it closes. The toast is shown from the root navigator's context, which
+  // outlives every menu and row.
+  final host = Navigator.of(context, rootNavigator: true).context;
   final saved = AppLocalizations.of(context).tagEditSaved;
 
-  final written = await showDialog<bool>(
+  final written = await showBifrostDialogRoute<bool>(
     context: context,
     builder: (_) => EditTagsDialog(entry: entry),
   );
 
   if (written ?? false) {
-    messenger?.showSnackBar(SnackBar(content: Text(saved)));
+    if (host.mounted) BifrostToast.show(host, saved);
 
     return true;
   }
@@ -45,18 +47,18 @@ Future<bool> startManyTagEdit(
   if (entries.length == 1) return startTagEdit(context, entries.single);
 
   // Both taken now, as for one track.
-  final messenger = ScaffoldMessenger.maybeOf(context);
+  final host = Navigator.of(context, rootNavigator: true).context;
   final saved = AppLocalizations.of(context).tagEditManySaved;
 
-  final written = await showDialog<int>(
+  final written = await showBifrostDialogRoute<int>(
     context: context,
-    // A tap beside the form while it writes must not close it.
+    // A tap beside the form must not close it, least of all while it writes.
     barrierDismissible: false,
     builder: (_) => EditManyTagsDialog(entries: entries, label: label),
   );
 
   if (written != null && written > 0) {
-    messenger?.showSnackBar(SnackBar(content: Text(saved(written))));
+    if (host.mounted) BifrostToast.show(host, saved(written));
 
     return true;
   }

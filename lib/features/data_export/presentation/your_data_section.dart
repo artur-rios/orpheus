@@ -1,7 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
 import 'about_exports_dialog.dart';
 import 'backup_tile.dart';
 import 'export_data_tile.dart';
@@ -25,12 +25,14 @@ class YourDataSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // In the text colour, as every heading: the accent marks the primary
+        // action, the selected item and focus, and a heading is none of them.
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: BifrostSpace.s8),
           child: Text(
             l10n.dataExportHeading,
             style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
+              color: BifrostColors.of(context).text,
             ),
           ),
         ),

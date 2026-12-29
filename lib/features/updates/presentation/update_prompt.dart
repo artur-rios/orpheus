@@ -1,12 +1,13 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../shell/presentation/icon_beside_text.dart';
 import '../application/update_controller.dart';
 import '../domain/update_installer.dart';
 
@@ -49,10 +50,19 @@ class _UpdatePromptScopeState extends ConsumerState<UpdatePromptScope> {
       if (_dialog != null) return;
 
       final navigator = Navigator.of(context);
+      // Bifrost's dialog, in the route this scope keeps hold of so that it
+      // can take it away again: a centred dialog from 600 px, a full-screen
+      // form below, as `showBifrostDialogRoute` opens one — which is why the
+      // form's route leaves the safe area to the form's own bar.
+      final windowClass = context.bifrostWindowClass;
       final dialog = DialogRoute<void>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        builder: (context) => const _UpdateDialog(),
+        useSafeArea: windowClass != BifrostWindowClass.compact,
+        builder: (context) => BifrostWindowClassScope(
+          windowClass: windowClass,
+          child: const _UpdateDialog(),
+        ),
       );
       _dialog = dialog;
 
@@ -99,115 +109,113 @@ class _UpdateDialog extends ConsumerWidget {
 
     final current = ref.read(runningVersionProvider);
 
-    return AlertDialog(
-      title: Text(
-        state.stage == UpdateStage.needsCommand
-            ? l10n.updateNeedsCommandTitle
-            : l10n.updateAvailableTitle('${release.version}'),
-      ),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: switch (state.stage) {
-              UpdateStage.needsCommand => [
-                Text(l10n.updateNeedsCommandBody),
-                const SizedBox(height: AppSpacing.md),
-                _Command(command: state.command ?? ''),
-              ],
-              // Every byte in is what the installer reports as 1, and what
-              // follows is the checksum. A size the server did not give is
-              // `null` throughout the download, and still a download.
-              UpdateStage.downloading => [
-                Text(
-                  (state.progress ?? 0) >= 1
-                      ? l10n.updateVerifying
-                      : l10n.updateDownloading,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                LinearProgressIndicator(
-                  value: (state.progress ?? 0) >= 1 ? null : state.progress,
-                ),
-              ],
-              UpdateStage.handedOff => [Text(l10n.updateHandedOff)],
-              UpdateStage.failed => [
-                Text(
-                  switch (state.failure) {
-                    UpdateFailure.noPackage => l10n.updateFailedNoPackage,
-                    UpdateFailure.checksumMismatch => l10n.updateFailedChecksum,
-                    UpdateFailure.launchFailed => l10n.updateFailedLaunch,
-                    _ => l10n.updateFailedDownload,
-                  },
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
-              _ => [
-                if (current != null) Text(l10n.updateCurrentVersion('$current')),
-                if (release.notes case final notes?) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    l10n.updateReleaseNotes,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  // The notes as the release wrote them. Not rendered as
-                  // Markdown: this application has no Markdown renderer, and
-                  // one added for a paragraph an owner reads twice a year
-                  // would be a dependency for a paragraph.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        notes,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            },
-          ),
+    final actions = switch (state.stage) {
+      UpdateStage.downloading || UpdateStage.handedOff => null,
+      UpdateStage.needsCommand => [
+        TextButton(
+          onPressed: controller.dismiss,
+          child: Text(l10n.updateClose),
         ),
-      ),
-      actions: switch (state.stage) {
-        UpdateStage.downloading || UpdateStage.handedOff => const [],
-        UpdateStage.needsCommand => [
-          TextButton(
-            onPressed: controller.dismiss,
-            child: Text(l10n.updateClose),
-          ),
-        ],
-        UpdateStage.failed => [
-          TextButton(
-            onPressed: controller.dismiss,
-            child: Text(l10n.updateClose),
-          ),
-          // Absent for a checksum mismatch. What failed there is not the
-          // network, and offering to run it again invites the owner to keep
-          // trying until something they should not run finally does.
-          if (state.failure != UpdateFailure.checksumMismatch)
-            FilledButton(
-              onPressed: () => unawaited(controller.download()),
-              child: Text(l10n.updateRetry),
-            ),
-        ],
-        _ => [
-          TextButton(
-            onPressed: () => unawaited(controller.skip()),
-            child: Text(l10n.updateSkip),
-          ),
-          TextButton(
-            onPressed: controller.dismiss,
-            child: Text(l10n.updateLater),
-          ),
+      ],
+      UpdateStage.failed => [
+        TextButton(
+          onPressed: controller.dismiss,
+          child: Text(l10n.updateClose),
+        ),
+        // Absent for a checksum mismatch. What failed there is not the
+        // network, and offering to run it again invites the owner to keep
+        // trying until something they should not run finally does.
+        if (state.failure != UpdateFailure.checksumMismatch)
           FilledButton(
             onPressed: () => unawaited(controller.download()),
-            child: Text(l10n.updateNow),
+            child: Text(l10n.updateRetry),
           ),
-        ],
-      },
+      ],
+      _ => [
+        TextButton(
+          onPressed: () => unawaited(controller.skip()),
+          child: Text(l10n.updateSkip),
+        ),
+        TextButton(
+          onPressed: controller.dismiss,
+          child: Text(l10n.updateLater),
+        ),
+        FilledButton(
+          onPressed: () => unawaited(controller.download()),
+          child: Text(l10n.updateNow),
+        ),
+      ],
+    };
+
+    return BifrostDialogLayout(
+      title: state.stage == UpdateStage.needsCommand
+          ? l10n.updateNeedsCommandTitle
+          : l10n.updateAvailableTitle('${release.version}'),
+      // As wide as Bifrost's dialog lets it be, whatever the stage: a dialog
+      // that narrowed to a progress bar and widened again for a failure
+      // would jump under the owner's pointer.
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: switch (state.stage) {
+            UpdateStage.needsCommand => [
+              Text(l10n.updateNeedsCommandBody),
+              const SizedBox(height: BifrostSpace.s16),
+              _Command(command: state.command ?? ''),
+            ],
+            // Every byte in is what the installer reports as 1, and what
+            // follows is the checksum. A size the server did not give is
+            // `null` throughout the download, and still a download.
+            UpdateStage.downloading => [
+              Text(
+                (state.progress ?? 0) >= 1
+                    ? l10n.updateVerifying
+                    : l10n.updateDownloading,
+              ),
+              const SizedBox(height: BifrostSpace.s16),
+              LinearProgressIndicator(
+                value: (state.progress ?? 0) >= 1 ? null : state.progress,
+              ),
+            ],
+            UpdateStage.handedOff => [Text(l10n.updateHandedOff)],
+            UpdateStage.failed => [
+              IconBesideText.error(switch (state.failure) {
+                UpdateFailure.noPackage => l10n.updateFailedNoPackage,
+                UpdateFailure.checksumMismatch => l10n.updateFailedChecksum,
+                UpdateFailure.launchFailed => l10n.updateFailedLaunch,
+                _ => l10n.updateFailedDownload,
+              }),
+            ],
+            _ => [
+              if (current != null) Text(l10n.updateCurrentVersion('$current')),
+              if (release.notes case final notes?) ...[
+                const SizedBox(height: BifrostSpace.s16),
+                Text(
+                  l10n.updateReleaseNotes,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: BifrostSpace.s4),
+                // The notes as the release wrote them. Not rendered as
+                // Markdown: this application has no Markdown renderer, and
+                // one added for a paragraph an owner reads twice a year
+                // would be a dependency for a paragraph.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      notes,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          },
+        ),
+      ),
+      actions: actions,
     );
   }
 }
@@ -231,19 +239,17 @@ class _CommandState extends State<_Command> {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.all(BifrostSpace.s8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(BifrostRadius.field),
       ),
       child: Row(
         children: [
           Expanded(
             child: SelectableText(
               widget.command,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
-              ),
+              style: BifrostTextStyles.mono,
             ),
           ),
           TextButton.icon(
@@ -252,7 +258,9 @@ class _CommandState extends State<_Command> {
               if (mounted) setState(() => _copied = true);
             },
             icon: Icon(_copied ? Icons.check : Icons.copy, size: 16),
-            label: Text(_copied ? l10n.updateCommandCopied : l10n.updateCopyCommand),
+            label: Text(
+              _copied ? l10n.updateCommandCopied : l10n.updateCopyCommand,
+            ),
           ),
         ],
       ),

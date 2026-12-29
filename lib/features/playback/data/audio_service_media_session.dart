@@ -47,7 +47,8 @@ class AudioServiceMediaSession implements MediaSession {
         // The application's own mark, flat and white, rather than the default
         // — which is the launcher icon, and on Android 8 and later that is an
         // adaptive icon rather than the stencil a small icon has to be. See
-        // res/drawable/ic_notification.xml.
+        // the PNG at each density in res/drawable-*/ic_notification.png, and
+        // CONTRIBUTING's "The icon".
         androidNotificationIcon: 'drawable/ic_notification',
         // The service stays in the foreground through a pause, and the
         // notification stays dismissible. The two go together — the plugin

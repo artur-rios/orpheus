@@ -4,7 +4,7 @@ import 'package:orpheus/core/theme/app_theme.dart';
 import 'package:orpheus/core/theme/story_palette.dart';
 
 /// The colours the story cards are drawn in: a different hue per card, from
-/// the application's own seed, and always readable.
+/// the application's own accent, and always readable.
 void main() {
   final scheme = AppTheme.light.colorScheme;
 
@@ -61,6 +61,23 @@ void main() {
       // text sits, has room to spare.
       for (var index = 0; index < 360; index++) {
         final colours = StoryPalette.forCard(index, scheme);
+
+        expect(contrast(colours.foreground, colours.top), greaterThan(3));
+        expect(contrast(colours.foreground, colours.bottom), greaterThan(7));
+        expect(contrast(colours.muted, colours.bottom), greaterThan(4.5));
+      }
+    },
+  );
+
+  test(
+    'GivenAnyCardInEitherTheme_WhenItsTextIsDrawn_ThenItIsReadableOnBothEndsOfTheGradient'
+    ' (dark)',
+    () {
+      // The light theme's twin, above: the cards turn from the accent of
+      // the theme they are opened in, and the dark accent is another rose.
+      final dark = AppTheme.dark.colorScheme;
+      for (var index = 0; index < 360; index++) {
+        final colours = StoryPalette.forCard(index, dark);
 
         expect(contrast(colours.foreground, colours.top), greaterThan(3));
         expect(contrast(colours.foreground, colours.bottom), greaterThan(7));

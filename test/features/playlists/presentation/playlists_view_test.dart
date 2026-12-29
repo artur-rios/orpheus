@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orpheus/core/di/providers.dart';
@@ -17,6 +19,7 @@ import 'package:orpheus/features/playlists/presentation/playlists_view.dart';
 
 import '../../../support/entries.dart';
 import '../../../support/fake_playlists.dart';
+import '../../../support/dialogs.dart';
 import '../../../support/pump.dart';
 import '../../../support/test_container.dart';
 
@@ -210,6 +213,52 @@ void main() {
         );
         expect(find.text('Auto playlists'), findsNothing);
         expect(find.text('Your playlists'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'GivenNoPlaylists_WhenTheViewIsDrawn_ThenBifrostsEmptyStateShows',
+      (tester) async {
+        // The whole page: with the auto playlists shown, theirs is a line
+        // under *Your playlists* instead.
+        await show(
+          tester,
+          harness: harnessOver(const [], showsAutoPlaylists: false),
+        );
+
+        final state = tester.widget<BifrostEmptyState>(
+          find.byType(BifrostEmptyState),
+        );
+        expect(state.title, 'No playlists yet');
+        expect(state.icon, Icons.playlist_play_outlined);
+        expect(
+          find.descendant(
+            of: find.byType(BifrostEmptyState),
+            matching: find.widgetWithText(FilledButton, 'New playlist'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'GivenTheAutoPlaylistsShown_WhenTheSectionsAreDrawn_ThenTheirHeadingsAreInTheTextColourNotTheAccent',
+      (tester) async {
+        // The accent marks the primary action, the selected item and focus:
+        // a heading is none of them.
+        await show(tester, playlists: [roadTrip]);
+
+        final colours = BifrostColors.of(
+          tester.element(find.byType(PlaylistsView)),
+        );
+        for (final heading in ['Auto playlists', 'Your playlists']) {
+          final drawn = tester
+              .renderObject<RenderParagraph>(find.text(heading))
+              .text
+              .style
+              ?.color;
+          expect(drawn, colours.text, reason: heading);
+        }
       },
     );
 
@@ -540,6 +589,31 @@ void main() {
     );
 
     testWidgets(
+      'GivenAPlaylistAction_WhenItSaysHowItWent_ThenItSaysSoInBifrostsToast',
+      (tester) async {
+        final harness = await show(tester, playlists: [roadTrip]);
+        harness.fileSaver.next = const SavedFile();
+
+        await openMenuOf(tester, 'Road trip');
+        await choose(tester, 'Export to .m3u…');
+
+        // Still a snack bar, floating, and from the medium tier up no wider
+        // than a dialog: Bifrost's toast.
+        final toast = tester.widget<SnackBar>(find.byType(SnackBar));
+        expect(toast.behavior, SnackBarBehavior.floating);
+        expect(toast.width, BifrostSizes.dialogMax);
+        expect(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text('Playlist exported'),
+          ),
+          findsOneWidget,
+        );
+        expect(toast.action, isNull);
+      },
+    );
+
+    testWidgets(
       'GivenTheSaveDialogCancelled_WhenAPlaylistIsExported_ThenNothingIsSaid',
       (tester) async {
         final harness = await show(tester, playlists: [roadTrip]);
@@ -578,6 +652,7 @@ void main() {
         await choose(tester, 'Delete…');
         expect(find.text('Delete Road trip?'), findsOneWidget);
         expect(find.text('The songs stay in your library.'), findsOneWidget);
+        expect(confirmsDestructively(tester, 'Delete'), isTrue);
         await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
         await tester.pumpAndSettle();
 
@@ -600,6 +675,27 @@ void main() {
         expect(harness.playlistStore.playlists, hasLength(1));
       },
     );
+
+    for (final how in Leaving.values) {
+      testWidgets(
+        'GivenTheDeleteQuestionOnAPhone_WhenItIsLeftBy${how.name[0].toUpperCase()}${how.name.substring(1)}_ThenThePlaylistStays',
+        (tester) async {
+          final harness = harnessOver([roadTrip]);
+          await tester.pumpHarness(
+            harness,
+            const Scaffold(body: PlaylistsView()),
+            window: questionPhoneWindow,
+          );
+
+          await openMenuOf(tester, 'Road trip');
+          await choose(tester, 'Delete…');
+          await leaveQuestion(tester, how, title: 'Delete Road trip?');
+
+          expect(find.widgetWithText(ListTile, 'Road trip'), findsOneWidget);
+          expect(harness.playlistStore.playlists, hasLength(1));
+        },
+      );
+    }
 
     testWidgets(
       'GivenAWriteThatFails_WhenAPlaylistIsRenamed_ThenTheFailureIsSaidAndTheNameStays',
