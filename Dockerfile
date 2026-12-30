@@ -29,7 +29,7 @@
 #      light/dark control and a pinned mermaid. A site that renders but is wrong fails the image build.
 ARG HUGO_DIR=docs/site
 
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS npm
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS npm
 
 ARG HUGO_DIR
 WORKDIR /src/${HUGO_DIR}
@@ -42,8 +42,8 @@ FROM hugomods/hugo:debian-go-0.165.0@sha256:450b7b571d7d81c29e68c971bcf06e346607
 # Renovate follows the version below (the comment under this one), but not the checksum: when it moves the version,
 # copy the sha256 of dart-sass-<version>-linux-x64.tar.gz from the release page into the ADD by hand.
 # renovate: datasource=github-releases depName=sass/dart-sass
-ARG DART_SASS_VERSION=1.108.2
-ADD --checksum=sha256:2620fa32fdc09411469539e3b678a31a4f164ed704aaee9f8f1ab664dbaa153b \
+ARG DART_SASS_VERSION=1.109.0
+ADD --checksum=sha256:0dfa237edc701f59aaaf2799a649ae7cf8f216b05b15fd52dc980fd2ab2910e8 \
     https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz \
     /tmp/dart-sass.tar.gz
 RUN tar -xzf /tmp/dart-sass.tar.gz --no-same-owner -C /opt && rm /tmp/dart-sass.tar.gz
@@ -97,7 +97,7 @@ grep -q 'mermaid@11' docs/architecture/index.html ||
 echo "Home, downloads, changelog, contributing, $diagrams diagram pages, the theme control, and a pinned mermaid."
 CHECKS
 
-FROM joseluisq/static-web-server:2.44.3@sha256:ccf2d666ffe5f8ef2ec96bc40f07757605998c04b78f7d8fdb98a584dd4f5717
+FROM joseluisq/static-web-server:2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
 
 # Declared again: an argument lives in the stage that declares it.
 ARG PUBLIC_PATH=

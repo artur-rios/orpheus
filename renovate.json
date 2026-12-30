@@ -1,18 +1,59 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>artur-rios/yggdrasil//renovate/default"],
-  "enabledManagers": ["pub", "npm", "github-actions", "dockerfile", "docker-compose", "custom.regex"],
+  "extends": [
+    "local>artur-rios/yggdrasil//renovate/default"
+  ],
+  "enabledManagers": [
+    "pub",
+    "npm",
+    "github-actions",
+    "dockerfile",
+    "docker-compose",
+    "custom.regex",
+    "gradle",
+    "gradle-wrapper",
+    "gomod"
+  ],
   "packageRules": [
     {
       "description": "pub weekly, as Dependabot did.",
-      "matchManagers": ["pub"],
-      "schedule": ["on monday"]
+      "matchManagers": [
+        "pub"
+      ],
+      "schedule": [
+        "on monday"
+      ]
     },
     {
       "description": "The workflow actions weekly and in one pull request, as Dependabot did.",
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "github-actions",
-      "schedule": ["on monday"]
+      "schedule": [
+        "on monday"
+      ]
+    },
+    {
+      "description": "The Android build (Gradle plugins, libraries and the wrapper) and the docs site's Hugo modules (go.mod) had no Renovate manager. Weekly, like the preset's nuget and npm.",
+      "matchManagers": [
+        "gradle",
+        "gradle-wrapper",
+        "gomod"
+      ],
+      "schedule": [
+        "on monday"
+      ]
+    },
+    {
+      "description": "Flutter's plugin loader is applied from the Flutter SDK (settings.gradle.kts includes its build), not from a plugin repository: there is no version to look up, and Renovate would warn about it at every run.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "enabled": false,
+      "matchDepNames": [
+        "dev.flutter.flutter-plugin-loader"
+      ]
     }
   ]
 }
