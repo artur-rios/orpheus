@@ -1,5 +1,5 @@
 # The docs site of Orpheus (the catalog's orpheus-docs, served at docs.artur-rios.tech/orpheus): the Hugo site in
-# docs/site, built in a pinned Hugo image and served by static-web-server. It is the templates/site-hugo Dockerfile of
+# docs/site, built with a pinned Hugo release and served by static-web-server. It is the templates/site-hugo Dockerfile of
 # yggdrasil, with the differences marked below. The repository has no other image, so this is the `Dockerfile` that
 # yggdrasil's stacks/orpheus-docs.yml builds by default.
 #
@@ -13,14 +13,18 @@
 #                    only allows names that start with HUGO_). The site does not read them today.
 #
 # Different from the template:
-#   1. The theme (Docsy) is a Hugo module (docs/site/go.mod), not an npm package, so the image needs Go: the `go`
-#      variant of the same Hugo release. Hugo fetches the module from proxy.golang.org (docs/site/hugo.toml) and
-#      go.sum pins its hash. Nothing in the site reads the git history (no enableGitInfo), so .git is not in the
-#      build context.
+#   1. The theme (Docsy) is a Hugo module (docs/site/go.mod), not an npm package, so the build needs Go: the build
+#      stage is the pinned golang image, with Hugo's own extended release (github.com/gohugoio/hugo) fetched by
+#      version and checked against the release's checksum. The hugomods/hugo image this file used stopped at Hugo
+#      0.165.0 (its last tag is from 2026-08), and Docsy 0.19 needs Hugo 0.173.1 or newer. Renovate follows the
+#      version (the comment above it), not the checksums: when it moves Hugo, copy the sha256 of the release's two
+#      linux archives (hugo_<version>_checksums.txt) into this file by hand. Hugo fetches the module from
+#      proxy.golang.org (docs/site/hugo.toml) and go.sum pins its hash. Nothing in the site reads the git history
+#      (no enableGitInfo), so .git is not in the build context.
 #   2. Docsy compiles its SCSS with Dart Sass, which Hugo looks up as `sass` on the PATH; the image has none. The
 #      standalone release is downloaded, checked against the checksum GitHub publishes for it, and put on the PATH,
 #      as the Docs workflow did. Docsy v0.18.0 needs the version below or newer.
-#   3. Docsy's Bootstrap and Font Awesome are npm packages (docs/site/package-lock.json). The Hugo image has no Node,
+#   3. Docsy's Bootstrap and Font Awesome are npm packages (docs/site/package-lock.json). The build stage has no Node,
 #      so a pinned Node image installs them (`npm ci`) and the Hugo stage takes the node_modules directory.
 #   4. The site renders CHANGELOG.md and CONTRIBUTING.md from the repository's root (docs/site/hugo.toml mounts them),
 #      so those two files are part of the context, which .dockerignore otherwise reduces to the site.
@@ -37,7 +41,25 @@ COPY ${HUGO_DIR}/package.json ${HUGO_DIR}/package-lock.json ./
 COPY ${HUGO_DIR}/packages/ packages/
 RUN npm ci --no-audit --no-fund
 
-FROM hugomods/hugo:debian-go-0.165.0@sha256:450b7b571d7d81c29e68c971bcf06e346607ab1e3c351967a74fa4dc3b041d28 AS build
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
+
+# renovate: datasource=github-releases depName=gohugoio/hugo
+ARG HUGO_VERSION=v0.173.2
+ARG HUGO_SHA256_AMD64=39c0e752107a8c38249cc44d5202c702b449a691619f977c4d011bec052c8d02
+ARG HUGO_SHA256_ARM64=403364b52817f753c4e14915b3f847e6ec4ece5c8628b21b8801c0cf1f7c7048
+ARG TARGETARCH
+RUN set -eu; \
+    case "$TARGETARCH" in \
+        amd64) sha256=$HUGO_SHA256_AMD64 ;; \
+        arm64) sha256=$HUGO_SHA256_ARM64 ;; \
+        *) echo "no pinned Hugo build for $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl --fail --silent --show-error --location --retry 3 -o /tmp/hugo.tar.gz \
+        "https://github.com/gohugoio/hugo/releases/download/${HUGO_VERSION}/hugo_extended_${HUGO_VERSION#v}_linux-${TARGETARCH}.tar.gz"; \
+    echo "$sha256  /tmp/hugo.tar.gz" | sha256sum --check --strict -; \
+    tar -xzf /tmp/hugo.tar.gz -C /usr/local/bin hugo; \
+    rm /tmp/hugo.tar.gz; \
+    hugo version
 
 # Renovate follows the version below (the comment under this one), but not the checksum: when it moves the version,
 # copy the sha256 of dart-sass-<version>-linux-x64.tar.gz from the release page into the ADD by hand.
