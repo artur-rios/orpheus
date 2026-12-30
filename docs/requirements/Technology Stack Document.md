@@ -29,25 +29,25 @@ A dependency added without a row here is a Definition of Done failure.
 | --- | --- | --- |
 | `material_ui` | `^1.11.0` | The Material widgets, theme and localizations, which Flutter 3.50 moved out of the SDK (`package:flutter/material.dart` is deprecated there). Every Material import comes from here: a theme or localizations from one copy are not found by widgets from the other. |
 | `bifrost_ui` | git, tag `0.3.0` | The design system Orpheus shares with its sibling applications: the light and dark themes in Orpheus' accent, the shell (a bar across the bottom, a rail or a sidebar by width), the dialogs, sheets, notices and toasts, the spacing, radius and size tokens, and Orpheus' mark. A git dependency on the owner's own repository, `artur-rios/bifrost`, taken from its GitHub mirror (path `packages/bifrost_ui`). It bundles the Geist and JetBrains Mono typefaces (SIL Open Font License 1.1). |
-| `flutter_riverpod` | `^3.4.3` | State management and the single composition root. The queue outlives the screen that started it, so it cannot live in a widget. |
+| `flutter_riverpod` | `^3.5.0` | State management and the single composition root. The queue outlives the screen that started it, so it cannot live in a widget. |
 | `media_kit` | `^1.2.6` | The playback engine. libmpv-backed, and the one engine in its class covering all three targets with one API and no transcoding. |
 | `media_kit_libs_audio` | `^1.0.7` | The engine's bundled native libraries for Windows and Android. |
-| `audio_metadata_reader` | `^1.8.0` | Tag reading — ID3, Vorbis comments, iTunes atoms, RIFF, APE — **in pure Dart**, which is what makes it testable and what avoids a native build per target. It surfaces the unsynchronised lyrics frame and not the synchronised one, which is why `features/lyrics/data/id3_synced_lyrics.dart` reads `SYLT` out of the tag itself rather than a dependency being added for it. |
+| `audio_metadata_reader` | `^1.8.1` | Tag reading — ID3, Vorbis comments, iTunes atoms, RIFF, APE — **in pure Dart**, which is what makes it testable and what avoids a native build per target. It surfaces the unsynchronised lyrics frame and not the synchronised one, which is why `features/lyrics/data/id3_synced_lyrics.dart` reads `SYLT` out of the tag itself rather than a dependency being added for it. |
 | `audio_service` | `^0.18.19` | The Android foreground service, its notification, the lock screen, and media buttons. Android-only in effect; behind the `MediaSession` seam. |
 | `audio_session` | `^0.2.4` | Audio focus — the phone call that should pause the music, and the headphones pulled out of the socket. Reaches the player through the same seam. |
 | `path_provider` | `^2.1.6` | Where this application may write, per platform. |
 | `path` | `^1.9.1` | Path manipulation, including inside the scan isolate. |
-| `shared_preferences` | `^2.5.5` | Preferences, library folders, resume points, repeat mode, volume. |
-| `file_picker` | `^13.1.0` | The folder picker, and the open dialog a restore picks its backup with. Chosen over `file_selector` because `getDirectoryPath` answers on Android as well as on both desktops, and this project has a mobile target. |
-| `archive` | `^4.2.0` | The backup ZIP (`FR-BK-02`), written and read in pure Dart, so the format is exercised by tests on every target and needs no native build. Already in the tree as another package's transitive dependency; named here because the backup format depends on it directly. |
+| `shared_preferences` | `^2.5.6` | Preferences, library folders, resume points, repeat mode, volume. |
+| `file_picker` | `^13.3.3` | The folder picker, and the open dialog a restore picks its backup with. Chosen over `file_selector` because `getDirectoryPath` answers on Android as well as on both desktops, and this project has a mobile target. |
+| `archive` | `^4.7.1` | The backup ZIP (`FR-BK-02`), written and read in pure Dart, so the format is exercised by tests on every target and needs no native build. Already in the tree as another package's transitive dependency; named here because the backup format depends on it directly. |
 | `permission_handler` | `^13.0.2` | Android's `READ_MEDIA_AUDIO`, its pre-13 predecessor, and the notification permission; and, for an autofill, all-files access (`MANAGE_EXTERNAL_STORAGE`, Android 11 and later) or `WRITE_EXTERNAL_STORAGE` (capped at API 29, granted with read access on Android 7 to 10). Asked for on Android and nowhere else. |
 | `window_manager` | `^0.7.0` | The desktop window's minimum size and restored geometry. Desktop-only by nature and guarded as such at every call. |
 | `http` | `^1.6.0` | The lyrics lookup (`FR-LY-13`), the desktop release check (`BR-03`), and the autofill's MusicBrainz and Cover Art Archive lookups (`FR-AF-02`), and nothing else. Chosen over `dart:io`'s `HttpClient` because its `Client` is an interface: the three things this application does over a network sit behind seams the suite stands a scripted client in front of, so no test opens a socket (`NFR-08`). |
-| `crypto` | `^3.0.6` | The SHA-256 a downloaded installer is checked against before it is run, from the release's `SHA256SUMS.txt`. |
+| `crypto` | `^3.0.8` | The SHA-256 a downloaded installer is checked against before it is run, from the release's `SHA256SUMS.txt`. |
 | `package_info_plus` | `^10.2.2` | The running application's own version, which the release check compares against the latest release. |
 | `share_plus` | `^13.3.1` | The platform's share sheet, or a save dialog, for a card of the listening statistics told as a story. |
 | `logging` | `^1.3.0` | Structured logging, one logger per feature area. |
-| `intl` | `^0.20.2` | Localization support for the generated catalogs. |
+| `intl` | `^0.20.3` | Localization support for the generated catalogs. |
 | `flutter_localizations` | SDK | English and Brazilian Portuguese. |
 
 ## 4. Development dependencies
