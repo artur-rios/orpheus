@@ -50,10 +50,10 @@
       "matchManagers": [
         "gradle"
       ],
-      "matchPackageNames": [
+      "enabled": false,
+      "matchDepNames": [
         "dev.flutter.flutter-plugin-loader"
-      ],
-      "enabled": false
+      ]
     }
   ]
 }
