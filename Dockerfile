@@ -23,7 +23,7 @@
 #      (no enableGitInfo), so .git is not in the build context.
 #   2. Docsy compiles its SCSS with Dart Sass, which Hugo looks up as `sass` on the PATH; the image has none. The
 #      standalone release is downloaded, checked against the checksum GitHub publishes for it, and put on the PATH,
-#      as the Docs workflow did. Docsy v0.18.0 needs the version below or newer.
+#      as the Docs workflow did. The version below is the one Docsy v0.19.0 itself builds with (its package.json).
 #   3. Docsy's Bootstrap and Font Awesome are npm packages (docs/site/package-lock.json). The build stage has no Node,
 #      so a pinned Node image installs them (`npm ci`) and the Hugo stage takes the node_modules directory.
 #   4. The site renders CHANGELOG.md and CONTRIBUTING.md from the repository's root (docs/site/hugo.toml mounts them),
