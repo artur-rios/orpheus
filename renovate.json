@@ -44,6 +44,16 @@
       "schedule": [
         "on monday"
       ]
+    },
+    {
+      "description": "Flutter's plugin loader is applied from the Flutter SDK (settings.gradle.kts includes its build), not from a plugin repository: there is no version to look up, and Renovate would warn about it at every run.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "dev.flutter.flutter-plugin-loader"
+      ],
+      "enabled": false
     }
   ]
 }
